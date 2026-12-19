@@ -30,7 +30,7 @@ export default async function QuizPage({ params }: { params: Promise<{ id: strin
       <p className="kicker"><Link href={`/training/${moduleId}`}>Back to Module {moduleId}</Link></p>
       <h1>Quiz · {mod.title}</h1>
       <p>Answer all {questions.length} questions. {PASSING_PERCENT}% is required. You can retake as many times as you need. Grading happens on the server, and the correct answers are not sent back.</p>
-      {progress?.best != null ? <p>Best score on file: {progress.best.toFixed(1)}%.</p> : null}
+      {progress?.passed && progress.best != null ? <p>Best passing score on file: {progress.best.toFixed(1)}%.</p> : null}
       <QuizForm moduleId={moduleId} questions={questions} />
     </Shell>
   );

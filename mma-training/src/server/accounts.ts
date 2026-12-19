@@ -2,7 +2,7 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import { sql } from "@/lib/db";
 import { hashPassphrase, newInviteCode, verifyPassphrase } from "@/server/passphrase";
-import { codeMatches } from "@/server/manager-auth";
+import { codeMatches, managerSetupSecret } from "@/server/manager-auth";
 import { getStaff, getStaffByEmail, legalName, normalizeEmail, normalizeName, type Staff } from "@/server/repo";
 import type { OfficeId, RoleId } from "@/content/practice";
 
@@ -13,7 +13,17 @@ export type ManagerAccount = {
   fullName: string;
 };
 
-type ManagerRow = { id: string; stage: string; email: string; full_name: string; passphrase_hash: string; passphrase_salt: string };
+export const PRIMARY_MANAGER_EMAIL = "pm2@mmedicalarts.com";
+
+type ManagerRow = {
+  id: string;
+  stage: string;
+  email: string;
+  full_name: string;
+  passphrase_hash: string;
+  passphrase_salt: string;
+  is_primary: boolean;
+};
 
 function mapManager(row: ManagerRow): ManagerAccount {
   return { id: row.id, stage: row.stage, email: row.email, fullName: row.full_name };
@@ -25,30 +35,57 @@ export async function countManagers(stage: string): Promise<number> {
 }
 
 export async function getManager(id: string): Promise<ManagerAccount | null> {
-  const rows = await sql<ManagerRow>("select id, stage, email, full_name, passphrase_hash, passphrase_salt from managers where id = $1", [id]);
+  const rows = await sql<ManagerRow>("select id, stage, email, full_name, passphrase_hash, passphrase_salt, is_primary from managers where id = $1", [id]);
   return rows[0] ? mapManager(rows[0]) : null;
 }
 
 export async function createManager(input: { stage: string; fullName: string; email: string; passphrase: string }): Promise<ManagerAccount> {
   const email = normalizeEmail(input.email);
+  if (email === PRIMARY_MANAGER_EMAIL) throw new Error("The primary manager account is already configured.");
   const fullName = normalizeName(input.fullName);
   const { hash, salt } = hashPassphrase(input.passphrase);
   const rows = await sql<ManagerRow>(
-    `insert into managers (id, stage, email, full_name, passphrase_hash, passphrase_salt)
-     values ($1, $2, $3, $4, $5, $6)
-     returning id, stage, email, full_name, passphrase_hash, passphrase_salt`,
+    `insert into managers (id, stage, email, full_name, passphrase_hash, passphrase_salt, is_primary)
+     values ($1, $2, $3, $4, $5, $6, false)
+     returning id, stage, email, full_name, passphrase_hash, passphrase_salt, is_primary`,
     [randomUUID(), input.stage, email, fullName, hash, salt],
   );
   return mapManager(rows[0]);
 }
 
+export async function listManagers(stage: string): Promise<(ManagerAccount & { primary: boolean })[]> {
+  const rows = await sql<ManagerRow>(
+    "select id, stage, email, full_name, passphrase_hash, passphrase_salt, is_primary from managers where stage = $1 order by is_primary desc, full_name asc",
+    [stage],
+  );
+  return rows.map((row) => ({ ...mapManager(row), primary: row.is_primary }));
+}
+
+export async function removeManager(stage: string, id: string): Promise<boolean> {
+  const rows = await sql<{ id: string }>(
+    "delete from managers where id = $1 and stage = $2 and is_primary = false returning id",
+    [id, stage],
+  );
+  return Boolean(rows[0]);
+}
+
 export async function loginManager(stage: string, email: string, passphrase: string): Promise<ManagerAccount | null> {
   const rows = await sql<ManagerRow>(
-    "select id, stage, email, full_name, passphrase_hash, passphrase_salt from managers where stage = $1 and email = $2",
+    "select id, stage, email, full_name, passphrase_hash, passphrase_salt, is_primary from managers where stage = $1 and email = $2",
     [stage, normalizeEmail(email)],
   );
   const row = rows[0];
-  if (!row || !verifyPassphrase(passphrase, row.passphrase_hash, row.passphrase_salt)) return null;
+  const secret = managerSetupSecret();
+  if (!row) {
+    if (secret) codeMatches(passphrase, secret);
+    verifyPassphrase(passphrase, "aa".repeat(32), "bb".repeat(16));
+    return null;
+  }
+  if (row.is_primary || row.email === PRIMARY_MANAGER_EMAIL) {
+    if (!secret || !codeMatches(passphrase, secret)) return null;
+    return mapManager(row);
+  }
+  if (!verifyPassphrase(passphrase, row.passphrase_hash, row.passphrase_salt)) return null;
   return mapManager(row);
 }
 

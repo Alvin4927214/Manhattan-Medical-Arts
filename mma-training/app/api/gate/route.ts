@@ -15,7 +15,7 @@ export async function POST(request: Request) {
   if (blocked) return blocked;
   const secret = staffAccessSecret();
   if (!secret) return jsonError("Staff access is not open yet.", 503);
-  if (!rateLimit(`gate:${clientKey(request)}`, 8, 15 * 60 * 1000)) {
+  if (!(await rateLimit(`gate:${clientKey(request)}`, 8, 15 * 60 * 1000))) {
     return jsonError("Too many tries. Wait 15 minutes.", 429);
   }
   let body: unknown;

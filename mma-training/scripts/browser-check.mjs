@@ -30,7 +30,7 @@ await page.locator('select[name="office"]').selectOption("forest_hills");
 await page.locator('select[name="role"]').selectOption("ma");
 await page.getByLabel("Personal passphrase").fill("not-on-the-roster");
 await page.getByRole("button", { name: "Start training" }).click();
-await page.getByText("not on the roster").waitFor();
+await page.getByText("Those sign-in details were not accepted.").waitFor();
 await browser.close();
 if (problems.length) {
   console.error(problems.join("\n"));

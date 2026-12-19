@@ -48,7 +48,7 @@ export default async function TrainingPage() {
               <span className="badges">
                 <span className={requirement === "required" ? "badge req" : "badge opt"}>{requirement === "required" ? "Required" : "Optional"}</span>
                 {row?.attested ? <span className="badge done">Signed · {row.attestedScore?.toFixed(1)}%</span> : null}
-                {!row?.attested && row?.best != null ? <span className="badge warn">Best {row.best.toFixed(1)}%</span> : null}
+                {!row?.attested && row?.passed ? <span className="badge warn">Passed</span> : null}
               </span>
             </Link>
           );

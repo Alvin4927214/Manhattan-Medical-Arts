@@ -44,7 +44,7 @@ export default async function ModulePage({ params }: { params: Promise<{ id: str
         {progress?.passed ? <Link className="btn-line" href={`/training/${moduleId}/attest`}>Attestation</Link> : null}
         {progress?.attested ? <Link className="btn-line" href={`/training/${moduleId}/certificate`}>Certificate</Link> : null}
       </div>
-      {progress?.best != null ? <p>Best score so far: {progress.best.toFixed(1)}% from {progress.attempts} attempt{progress.attempts === 1 ? "" : "s"}.</p> : null}
+      {progress?.passed && progress.best != null ? <p>Best passing score: {progress.best.toFixed(1)}%.</p> : null}
       <article className="reading">
         {blocks.map((block, index) => {
           if (block.t === "h") return <h2 key={index}>{block.text}</h2>;

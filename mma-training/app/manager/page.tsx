@@ -2,12 +2,11 @@ import Link from "next/link";
 import { MODULES } from "@/content/catalog";
 import { PRACTICE, ROLES, officeLabel, roleLabel } from "@/content/practice";
 import { pageManager, requirePageGate } from "@/server/access";
-import { recentAudit } from "@/server/accounts";
+import { listManagers, recentAudit } from "@/server/accounts";
 import { roster, summarize } from "@/server/repo";
 import { Shell } from "@/components/shell";
 import { StaffLock } from "@/components/staff-lock";
-import { AddPerson, CsvImport, ManagerLogout, ManagerSetup, ManagerSignIn } from "@/components/manager-widgets";
-
+import { AddPerson, CsvImport, ManageManagers, ManagerLogout, ManagerSignIn } from "@/components/manager-widgets";
 export const metadata = { title: "Manager dashboard" };
 
 export default async function ManagerPage({
@@ -24,7 +23,7 @@ export default async function ManagerPage({
       <Shell viewer={ctx.viewer} staff={staff} current="manager">
         <div className="card">
           <h1>Manager dashboard</h1>
-          <p>The setup code is not available to the published server yet. Copy MMA_TRAINING_MANAGER_ACCESS_CODE from the Secrets card to create the first manager account.</p>
+          <p>Manager sign-in is not available until MMA_TRAINING_MANAGER_ACCESS_CODE is configured for Alvin Singh (pm2@mmedicalarts.com).</p>
         </div>
       </Shell>
     );
@@ -35,7 +34,7 @@ export default async function ManagerPage({
         <div className="card" style={{ maxWidth: 560 }}>
           <p className="kicker">Practice manager</p>
           <h1>Compliance dashboard</h1>
-          {gate.kind === "setup" ? <ManagerSetup /> : <ManagerSignIn />}
+          <ManagerSignIn />
         </div>
       </Shell>
     );
@@ -48,6 +47,7 @@ export default async function ManagerPage({
   const people = await roster(ctx.stage);
   const summary = summarize(people);
   const audit = await recentAudit(ctx.stage);
+  const managers = await listManagers(ctx.stage);
   const shown = people.filter((person) => {
     const haystack = `${person.staff.fullName} ${person.staff.email}`.toLowerCase();
     if (q && !haystack.includes(q)) return false;
@@ -147,6 +147,9 @@ export default async function ManagerPage({
             ))}
           </ul>
         )}
+      </section>
+      <section className="card" style={{ marginTop: 18 }}>
+        <ManageManagers managers={managers} />
       </section>
       <div className="grid modules" style={{ marginTop: 18 }}>
         <div className="card"><AddPerson /></div>

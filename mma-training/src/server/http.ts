@@ -1,6 +1,7 @@
 import "server-only";
 import { headers } from "next/headers";
 import { getIdentity } from "../../cursor/identity.js";
+import { sql } from "@/lib/db";
 
 export const NO_STORE = { "cache-control": "private, no-store" };
 
@@ -73,17 +74,15 @@ export function readCookie(request: Request, name: string): string | null {
   return null;
 }
 
-const hits = new Map<string, number[]>();
-
-export function rateLimit(key: string, limit: number, windowMs: number): boolean {
-  const now = Date.now();
-  const prev = (hits.get(key) ?? []).filter((t) => now - t < windowMs);
-  if (prev.length >= limit) {
-    hits.set(key, prev);
-    return false;
-  }
-  prev.push(now);
-  hits.set(key, prev);
+export async function rateLimit(key: string, limit: number, windowMs: number): Promise<boolean> {
+  const windowStart = new Date(Date.now() - windowMs).toISOString();
+  await sql("delete from rate_limits where bucket = $1 and at < $2", [key.slice(0, 160), windowStart]);
+  const rows = await sql<{ n: string | number }>(
+    "select count(*) as n from rate_limits where bucket = $1 and at >= $2",
+    [key.slice(0, 160), windowStart],
+  );
+  if (Number(rows[0]?.n ?? 0) >= limit) return false;
+  await sql("insert into rate_limits (bucket) values ($1)", [key.slice(0, 160)]);
   return true;
 }
 

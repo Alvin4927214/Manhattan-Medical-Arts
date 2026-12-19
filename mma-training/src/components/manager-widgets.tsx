@@ -72,7 +72,7 @@ export function ManagerSignIn() {
 
   return (
     <form className="stack" onSubmit={onSubmit}>
-      <p>Sign in with your own manager email and passphrase. The shared setup code does not open employee records.</p>
+      <p>Alvin Singh signs in as pm2@mmedicalarts.com with the manager code from the Secrets card. Other managers use the passphrase created for them.</p>
       <label>Email<input name="email" type="email" required autoComplete="username" /></label>
       <label>Personal passphrase<input name="passphrase" type="password" required minLength={8} autoComplete="current-password" /></label>
       {error ? <p className="error">{error}</p> : null}
@@ -318,9 +318,81 @@ export function InviteCode({ initialCode, redeemed, staffId }: { initialCode: st
     <div className="stack">
       <h2>Invite code</h2>
       {used ? <p>This employee has redeemed an invite and set a personal passphrase.</p> : <p>Give this code only to this employee. They redeem it once and choose their own passphrase.</p>}
-      {code && !used ? <p className="callout">Invite code: <strong>{code}</strong><br />Invite link path: <strong>/?code={code}</strong></p> : null}
+      {code && !used ? (
+        <label>
+          Invite code
+          <input readOnly value={code} onFocus={(event) => event.currentTarget.select()} />
+        </label>
+      ) : null}
       <button className="btn-line" type="button" onClick={reissue} disabled={pending}>{pending ? "Reissuing…" : used ? "Reissue invite code" : "Reissue invite code"}</button>
       {error ? <p className="error">{error}</p> : null}
+    </div>
+  );
+}
+
+export function ManageManagers({ managers }: { managers: { id: string; email: string; fullName: string; primary: boolean }[] }) {
+  const router = useRouter();
+  const [error, setError] = useState("");
+  const [pending, setPending] = useState(false);
+
+  async function add(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setPending(true);
+    setError("");
+    const form = new FormData(event.currentTarget);
+    const response = await fetch("/api/manager/managers", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        fullName: form.get("fullName"),
+        email: form.get("email"),
+        passphrase: form.get("passphrase"),
+      }),
+    });
+    const data = (await response.json().catch(() => ({}))) as { error?: string };
+    setPending(false);
+    if (!response.ok) {
+      setError(data.error ?? "Could not add that manager.");
+      return;
+    }
+    event.currentTarget.reset();
+    router.refresh();
+  }
+
+  async function remove(id: string, email: string) {
+    if (!window.confirm(`Remove manager ${email}?`)) return;
+    const response = await fetch("/api/manager/managers", {
+      method: "DELETE",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ id }),
+    });
+    if (!response.ok) {
+      const data = (await response.json().catch(() => ({}))) as { error?: string };
+      setError(data.error ?? "Could not remove that manager.");
+      return;
+    }
+    router.refresh();
+  }
+
+  return (
+    <div className="stack">
+      <h2>Managers</h2>
+      <ul>
+        {managers.map((manager) => (
+          <li key={manager.id}>
+            {manager.fullName} ({manager.email}){manager.primary ? " · primary" : ""}
+            {manager.primary ? null : <button className="btn-quiet" type="button" onClick={() => remove(manager.id, manager.email)}>Remove</button>}
+          </li>
+        ))}
+      </ul>
+      <form className="stack" onSubmit={add}>
+        <h3>Add a manager</h3>
+        <label>Full name<input name="fullName" required minLength={2} /></label>
+        <label>Email<input name="email" type="email" required /></label>
+        <label>Passphrase they will use<input name="passphrase" type="password" required minLength={8} autoComplete="new-password" /></label>
+        {error ? <p className="error">{error}</p> : null}
+        <button className="btn-line" type="submit" disabled={pending}>{pending ? "Saving…" : "Add manager"}</button>
+      </form>
     </div>
   );
 }

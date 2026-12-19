@@ -10,7 +10,7 @@ export async function POST(request: Request) {
   if ("error" in access) return access.error;
   const staff = await requestStaff(request, access.ctx);
   if (!staff) return jsonError("Choose your name and work email to continue.", 401);
-  if (!rateLimit(`reflect:${staff.id}`, 60, 60 * 60 * 1000)) return jsonError("Too many saves. Wait a few minutes.", 429);
+  if (!(await rateLimit(`reflect:${staff.id}`, 60, 60 * 60 * 1000))) return jsonError("Too many saves. Wait a few minutes.", 429);
   let body: unknown;
   try {
     body = await readJson(request);

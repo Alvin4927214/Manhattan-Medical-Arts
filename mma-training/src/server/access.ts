@@ -91,9 +91,7 @@ export async function pageManager(ctx: PortalContext): Promise<ManagerGate> {
     const manager = await getManager(session.managerId);
     if (manager && manager.stage === ctx.stage) return { kind: "open", manager };
   }
-  const managers = await countManagers(ctx.stage);
-  if (managers === 0 && !managerSetupSecret()) return { kind: "unconfigured" };
-  if (managers === 0) return { kind: "setup" };
+  if (!managerSetupSecret() && (await countManagers(ctx.stage)) === 0) return { kind: "unconfigured" };
   return { kind: "closed" };
 }
 

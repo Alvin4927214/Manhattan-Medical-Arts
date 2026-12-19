@@ -7,7 +7,7 @@ import type { QuizQuestion } from "@/content/quizzes";
 export function QuizForm({ moduleId, questions }: { moduleId: number; questions: QuizQuestion[] }) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
-  const [result, setResult] = useState<{ score: number; passed: boolean; missed: number[]; bestScore: number; total: number } | null>(null);
+  const [result, setResult] = useState<{ passed: boolean; score?: number; bestScore?: number; total?: number } | null>(null);
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -24,16 +24,15 @@ export function QuizForm({ moduleId, questions }: { moduleId: number; questions:
       error?: string;
       score?: number;
       passed?: boolean;
-      missed?: number[];
       bestScore?: number;
       total?: number;
     };
     setPending(false);
-    if (!response.ok || data.score == null || data.passed == null || !data.missed || data.bestScore == null || data.total == null) {
+    if (!response.ok || data.passed == null) {
       setError(data.error ?? "The quiz could not be graded.");
       return;
     }
-    setResult({ score: data.score, passed: data.passed, missed: data.missed, bestScore: data.bestScore, total: data.total });
+    setResult(data.passed ? { passed: true, score: data.score, bestScore: data.bestScore, total: data.total } : { passed: false });
   }
 
   return (
@@ -52,9 +51,11 @@ export function QuizForm({ moduleId, questions }: { moduleId: number; questions:
       {error ? <p className="error">{error}</p> : null}
       {result ? (
         <div className={result.passed ? "note" : "callout"}>
-          <p><strong>{result.score.toFixed(1)}%</strong> · {result.passed ? "Passing score." : "Below the 80% passing score."}</p>
-          <p>Best score kept: {result.bestScore.toFixed(1)}% of {result.total} questions.</p>
-          {result.missed.length > 0 ? <p>Review questions {result.missed.join(", ")} in the module, then retake. The correct choices stay on the server.</p> : null}
+          {result.passed && result.score != null && result.bestScore != null ? (
+            <p><strong>{result.score.toFixed(1)}%</strong> · Passing score. Best score kept: {result.bestScore.toFixed(1)}%.</p>
+          ) : (
+            <p>That was below the 80% passing score. Review the module and try again.</p>
+          )}
           {result.passed ? <p><Link href={`/training/${moduleId}/attest`}>Sign the attestation</Link></p> : null}
         </div>
       ) : null}

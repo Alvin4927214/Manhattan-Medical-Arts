@@ -67,9 +67,15 @@ assert(opened.status === 200, `staff password ${opened.status} ${JSON.stringify(
 const setup = await api("/api/manager/session", {
   method: "POST",
   jar,
-  body: { setup: true, code: managerCode, fullName: "Alvin Singh", email: "alvin.manager@mmedicalarts.com", passphrase: "manager-pass-phrase" },
+  body: { email: "pm2@mmedicalarts.com", passphrase: managerCode },
 });
-assert(setup.status === 200, `manager setup ${setup.status} ${JSON.stringify(setup.payload)}`);
+assert(setup.status === 200, `manager sign-in ${setup.status} ${JSON.stringify(setup.payload)}`);
+const race = await api("/api/manager/session", {
+  method: "POST",
+  jar: cookieJar(),
+  body: { setup: true, code: managerCode, fullName: "Bad Actor", email: "bad@example.com", passphrase: "long-enough-pass" },
+});
+assert(race.status === 401, "a setup request must not create a manager");
 const alvinStaff = await api("/api/manager/staff", {
   method: "POST",
   jar,
@@ -110,7 +116,7 @@ assert(home.status === 200 && html.includes("Sexual Harassment Prevention"), "mo
 const wrong = key[2].map((letter, index) => (index === 0 ? (letter === "A" ? "B" : "A") : letter));
 for (let i = 1; i < wrong.length; i += 1) if (wrong[i] === key[2][i]) wrong[i] = wrong[i] === "A" ? "B" : "A";
 const failed = await api("/api/quiz", { method: "POST", jar, body: { moduleId: 2, selections: wrong } });
-assert(failed.status === 200 && failed.payload.passed === false, "a wrong quiz should fail");
+assert(failed.status === 200 && failed.payload.passed === false && failed.payload.score == null && failed.payload.missed == null, "a wrong quiz should fail without revealing the score");
 assert(!JSON.stringify(failed.payload).includes("mma-answer-key"), "quiz response leaked the sentinel");
 assert(!("answers" in failed.payload), "quiz response included an answer field");
 
@@ -120,7 +126,7 @@ assert(passed.payload.bestScore >= passed.payload.score, "best score was not kep
 
 const low = key[2].map((letter, index) => (index < 3 ? (letter === "A" ? "B" : "A") : letter));
 const retake = await api("/api/quiz", { method: "POST", jar, body: { moduleId: 2, selections: low } });
-assert(retake.payload.passed === false && retake.payload.bestScore === passed.payload.bestScore, "a lower retake replaced the best score");
+assert(retake.payload.passed === false && retake.payload.score == null && retake.payload.bestScore == null, "a lower retake revealed its score");
 
 const attest = await api("/api/attest", {
   method: "POST",

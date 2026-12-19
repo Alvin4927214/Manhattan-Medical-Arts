@@ -15,7 +15,7 @@ function clientKey(request: Request): string {
 export async function POST(request: Request) {
   const access = await openWrite(request);
   if ("error" in access) return access.error;
-  if (!rateLimit(`staff:${clientKey(request)}`, 12, 15 * 60 * 1000)) {
+  if (!(await rateLimit(`staff:${clientKey(request)}`, 8, 15 * 60 * 1000))) {
     return jsonError("Too many tries. Wait 15 minutes.", 429);
   }
   let body: unknown;
@@ -54,7 +54,7 @@ export async function POST(request: Request) {
     passphrase,
     inviteCode,
   });
-  if (!claimed.ok) return jsonError(claimed.error, 401);
+  if (!claimed.ok) return jsonError("Those sign-in details were not accepted.", 401);
   const version = await staffPassphraseVersion(claimed.staff.id);
   const token = await sealStaff(claimed.staff.id, version, 60 * 60 * 24 * 45);
   const response = NextResponse.json(

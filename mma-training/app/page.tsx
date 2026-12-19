@@ -5,8 +5,7 @@ import { Shell } from "@/components/shell";
 import { SignInForm } from "@/components/sign-in-form";
 import { StaffLock } from "@/components/staff-lock";
 
-export default async function HomePage({ searchParams }: { searchParams: Promise<{ code?: string }> }) {
-  const code = (await searchParams).code ?? "";
+export default async function HomePage() {
   const gate = await requirePageGate();
   if (gate.locked) return <StaffLock configured={gate.configured} />;
   const { ctx, staff } = gate;
@@ -35,7 +34,6 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
             </div>
           ) : null}
           <SignInForm
-            inviteCode={code}
             initial={staff ? { firstName: staff.firstName, lastName: staff.lastName, email: staff.email, office: staff.office, role: staff.role } : undefined}
           />
         </div>
