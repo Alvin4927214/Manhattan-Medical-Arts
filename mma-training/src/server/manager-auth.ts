@@ -7,7 +7,7 @@ export type ManagerMode =
   | { mode: "local-preview" };
 
 export function managerMode(): ManagerMode {
-  const secret = process.env.MMA_MANAGER_ACCESS_CODE?.trim() ?? "";
+  const secret = (process.env.MMA_TRAINING_MANAGER_ACCESS_CODE ?? process.env.MMA_MANAGER_ACCESS_CODE ?? "").trim();
   const published = (process.env.CURSOR_APP_ID?.trim() ?? "") !== "";
   if (secret !== "") return { mode: "code", secret };
   if (published) return { mode: "published-missing" };

@@ -25,7 +25,7 @@ export default async function ManagerPage({
       <Shell viewer={ctx.viewer} staff={staff} current="manager">
         <div className="card">
           <h1>Manager dashboard</h1>
-          <p>The access code is not available to the published server yet. Copy MMA_MANAGER_ACCESS_CODE from the Secrets card. The dashboard stays closed until that value is present.</p>
+          <p>The access code is not available to the published server yet. Copy MMA_TRAINING_MANAGER_ACCESS_CODE from the Secrets card. The dashboard stays closed until that value is present.</p>
         </div>
       </Shell>
     );
@@ -67,7 +67,7 @@ export default async function ManagerPage({
         <ManagerLogout />
       </div>
       {mode.mode === "local-preview" ? (
-        <p className="banner">Local preview is open without the Secrets card code. The published app requires MMA_MANAGER_ACCESS_CODE.</p>
+        <p className="banner">Local preview is open without the Secrets card code. The published app requires MMA_TRAINING_MANAGER_ACCESS_CODE.</p>
       ) : null}
       <div className="stats">
         <div className="stat"><b>{summary.count}</b><span>Staff</span></div>
