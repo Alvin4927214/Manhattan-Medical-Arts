@@ -1,7 +1,7 @@
 import { ATTEST_CHECKS, FEEDBACK_ITEMS } from "@/content/lessons";
 import { transaction } from "@/lib/db";
-import { assertWrite, jsonError, rateLimit, readJson, readViewer } from "@/server/http";
-import { requestStaff } from "@/server/access";
+import { jsonError, rateLimit, readJson } from "@/server/http";
+import { openWrite, requestStaff } from "@/server/access";
 import { attestModule, legalName, passingBest } from "@/server/repo";
 import { nowEt } from "@/server/time";
 
@@ -11,11 +11,9 @@ const SCALES = new Set(["strongly_agree", "agree", "disagree", "strongly_disagre
 const ELECTIONS = new Set(["accept", "already", "contraindicated", "decline"]);
 
 export async function POST(request: Request) {
-  const blocked = assertWrite(request);
-  if (blocked) return blocked;
-  const viewer = await readViewer(request);
-  if (!viewer.ok) return jsonError("Sign in required.", 401);
-  const staff = await requestStaff(request, viewer.viewer);
+  const access = await openWrite(request);
+  if ("error" in access) return access.error;
+  const staff = await requestStaff(request, access.ctx);
   if (!staff) return jsonError("Choose your name and work email to continue.", 401);
   if (!rateLimit(`attest:${staff.id}`, 30, 60 * 60 * 1000)) return jsonError("Too many signatures. Wait a few minutes.", 429);
   let body: unknown;

@@ -1,20 +1,18 @@
 import { EXTERNAL_REQS } from "@/content/catalog";
-import { assertWrite, jsonError, readJson, readViewer } from "@/server/http";
-import { requestManager } from "@/server/access";
+import { jsonError, readJson } from "@/server/http";
+import { openWrite, requestManager } from "@/server/access";
 import { getStaff, saveExternal } from "@/server/repo";
 
 export const runtime = "nodejs";
 
 export async function POST(request: Request, context: { params: Promise<{ id: string }> }) {
-  const blocked = assertWrite(request);
-  if (blocked) return blocked;
-  const viewer = await readViewer(request);
-  if (!viewer.ok) return jsonError("Sign in required.", 401);
-  const manager = await requestManager(request, viewer.viewer);
+  const access = await openWrite(request);
+  if ("error" in access) return access.error;
+  const manager = await requestManager(request, access.ctx);
   if (!manager) return jsonError("Manager access code required.", 401);
   const { id } = await context.params;
   const staff = await getStaff(id);
-  if (!staff || staff.stage !== viewer.viewer.stage) return jsonError("Employee not found.", 404);
+  if (!staff || staff.stage !== access.ctx.stage) return jsonError("Employee not found.", 404);
   let body: unknown;
   try {
     body = await readJson(request);

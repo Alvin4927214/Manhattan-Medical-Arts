@@ -1,16 +1,14 @@
 import { LESSONS } from "@/content/lessons";
-import { assertWrite, jsonError, rateLimit, readJson, readViewer } from "@/server/http";
-import { requestStaff } from "@/server/access";
+import { jsonError, rateLimit, readJson } from "@/server/http";
+import { openWrite, requestStaff } from "@/server/access";
 import { reflectionsFor, saveReflections } from "@/server/repo";
 
 export const runtime = "nodejs";
 
 export async function POST(request: Request) {
-  const blocked = assertWrite(request);
-  if (blocked) return blocked;
-  const viewer = await readViewer(request);
-  if (!viewer.ok) return jsonError("Sign in required.", 401);
-  const staff = await requestStaff(request, viewer.viewer);
+  const access = await openWrite(request);
+  if ("error" in access) return access.error;
+  const staff = await requestStaff(request, access.ctx);
   if (!staff) return jsonError("Choose your name and work email to continue.", 401);
   if (!rateLimit(`reflect:${staff.id}`, 60, 60 * 60 * 1000)) return jsonError("Too many saves. Wait a few minutes.", 429);
   let body: unknown;

@@ -1,19 +1,17 @@
-import { assertWrite, jsonError, readJson, readViewer } from "@/server/http";
-import { requestManager } from "@/server/access";
+import { jsonError, readJson } from "@/server/http";
+import { openWrite, requestManager } from "@/server/access";
 import { deleteStaff, getStaff, normalizeEmail, resetStaff } from "@/server/repo";
 
 export const runtime = "nodejs";
 
 async function gate(request: Request, id: string) {
-  const blocked = assertWrite(request);
-  if (blocked) return { error: blocked };
-  const viewer = await readViewer(request);
-  if (!viewer.ok) return { error: jsonError("Sign in required.", 401) };
-  const manager = await requestManager(request, viewer.viewer);
+  const access = await openWrite(request);
+  if ("error" in access) return access;
+  const manager = await requestManager(request, access.ctx);
   if (!manager) return { error: jsonError("Manager access code required.", 401) };
   const staff = await getStaff(id);
-  if (!staff || staff.stage !== viewer.viewer.stage) return { error: jsonError("Employee not found.", 404) };
-  return { staff, stage: viewer.viewer.stage };
+  if (!staff || staff.stage !== access.ctx.stage) return { error: jsonError("Employee not found.", 404) };
+  return { staff, stage: access.ctx.stage };
 }
 
 export async function DELETE(request: Request, context: { params: Promise<{ id: string }> }) {

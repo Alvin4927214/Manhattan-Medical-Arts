@@ -2,9 +2,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ATTEST_CHECKS } from "@/content/lessons";
 import { moduleById } from "@/content/catalog";
-import { pageStaff, pageViewer } from "@/server/access";
+import { requirePageGate } from "@/server/access";
 import { progressFor } from "@/server/repo";
-import { Shell, SignedOut } from "@/components/shell";
+import { Shell } from "@/components/shell";
+import { StaffLock } from "@/components/staff-lock";
 import { AttestForm } from "@/components/attest-form";
 
 export default async function AttestPage({ params }: { params: Promise<{ id: string }> }) {
@@ -12,19 +13,19 @@ export default async function AttestPage({ params }: { params: Promise<{ id: str
   const mod = moduleById(moduleId);
   const checks = ATTEST_CHECKS[moduleId];
   if (!mod || !checks) notFound();
-  const viewer = await pageViewer();
-  if (!viewer.ok) return <SignedOut reason={viewer.reason} />;
-  const staff = await pageStaff(viewer.viewer);
+  const gate = await requirePageGate();
+  if (gate.locked) return <StaffLock configured={gate.configured} />;
+  const { ctx, staff } = gate;
   if (!staff) {
     return (
-      <Shell viewer={viewer.viewer} staff={null}>
+      <Shell viewer={ctx.viewer} staff={null}>
         <p><Link href="/">Sign in</Link> to attest.</p>
       </Shell>
     );
   }
   const progress = (await progressFor(staff.id)).find((item) => item.moduleId === moduleId);
   return (
-    <Shell viewer={viewer.viewer} staff={staff} current="training">
+    <Shell viewer={ctx.viewer} staff={staff} current="training">
       <p className="kicker">Module {moduleId}</p>
       <h1>Attestation</h1>
       {!progress?.passed ? (

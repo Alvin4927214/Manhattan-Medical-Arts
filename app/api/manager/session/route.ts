@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { assertWrite, isSecure, jsonError, rateLimit, readJson, readViewer } from "@/server/http";
+import { isSecure, jsonError, rateLimit, readJson } from "@/server/http";
+import { managerSubject, openWrite } from "@/server/access";
 import { codeMatches, managerMode } from "@/server/manager-auth";
 import { MANAGER_COOKIE, clearCookie, cookieHeader, sealManager } from "@/server/session";
 
@@ -10,10 +11,8 @@ function clientKey(request: Request): string {
 }
 
 export async function POST(request: Request) {
-  const blocked = assertWrite(request);
-  if (blocked) return blocked;
-  const viewer = await readViewer(request);
-  if (!viewer.ok) return jsonError("Sign in required.", 401);
+  const access = await openWrite(request);
+  if ("error" in access) return access.error;
   if (!rateLimit(`mgr:${clientKey(request)}`, 8, 15 * 60 * 1000)) {
     return jsonError("Too many tries. Wait 15 minutes.", 429);
   }
@@ -31,7 +30,7 @@ export async function POST(request: Request) {
     const code = typeof (body as { code?: unknown }).code === "string" ? (body as { code: string }).code : "";
     if (!codeMatches(code, mode.secret)) return jsonError("That access code is not valid.", 401);
   }
-  const token = await sealManager(viewer.viewer.stage, viewer.viewer.sub, 60 * 60 * 12);
+  const token = await sealManager(access.ctx.stage, managerSubject(access.ctx.viewer), 60 * 60 * 12);
   const response = NextResponse.json(
     { ok: true, localPreview: mode.mode === "local-preview" },
     { headers: { "cache-control": "private, no-store" } },
@@ -41,8 +40,8 @@ export async function POST(request: Request) {
 }
 
 export async function DELETE(request: Request) {
-  const blocked = assertWrite(request);
-  if (blocked) return blocked;
+  const access = await openWrite(request);
+  if ("error" in access) return access.error;
   const response = NextResponse.json({ ok: true }, { headers: { "cache-control": "private, no-store" } });
   response.headers.append("set-cookie", clearCookie(MANAGER_COOKIE, isSecure(request), "Strict"));
   return response;

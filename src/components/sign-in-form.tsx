@@ -5,11 +5,9 @@ import { useRouter } from "next/navigation";
 import { PRACTICE, ROLES } from "@/content/practice";
 
 export function SignInForm({
-  email,
   initial,
 }: {
-  email: string;
-  initial?: { firstName: string; lastName: string; office: string; role: string };
+  initial?: { firstName: string; lastName: string; email: string; office: string; role: string };
 }) {
   const router = useRouter();
   const [error, setError] = useState("");
@@ -26,7 +24,7 @@ export function SignInForm({
       body: JSON.stringify({
         firstName: form.get("firstName"),
         lastName: form.get("lastName"),
-        email,
+        email: form.get("email"),
         office: form.get("office"),
         role: form.get("role"),
       }),
@@ -53,9 +51,8 @@ export function SignInForm({
       </label>
       <label>
         Work email
-        <input name="email" type="email" value={email} readOnly />
+        <input name="email" type="email" autoComplete="email" required maxLength={160} defaultValue={initial?.email} />
       </label>
-      <p className="fine">Training stays on the email for this sign-in. Another person’s work email cannot be opened here.</p>
       <label>
         Office
         <select name="office" required defaultValue={initial?.office ?? ""}>

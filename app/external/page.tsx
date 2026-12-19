@@ -1,18 +1,19 @@
 import Link from "next/link";
 import { EXTERNAL_REQS, LICENSE_RENEWALS, externalForRole } from "@/content/catalog";
-import { pageStaff, pageViewer } from "@/server/access";
-import { Shell, SignedOut } from "@/components/shell";
+import { requirePageGate } from "@/server/access";
+import { Shell } from "@/components/shell";
+import { StaffLock } from "@/components/staff-lock";
 
 export const metadata = { title: "External credentials" };
 
 export default async function ExternalPage() {
-  const viewer = await pageViewer();
-  if (!viewer.ok) return <SignedOut reason={viewer.reason} />;
-  const staff = await pageStaff(viewer.viewer);
+  const gate = await requirePageGate();
+  if (gate.locked) return <StaffLock configured={gate.configured} />;
+  const { ctx, staff } = gate;
   const mine = staff ? externalForRole(staff.role) : [];
   const mineIds = new Set(mine.map((item) => item.id));
   return (
-    <Shell viewer={viewer.viewer} staff={staff} current="external">
+    <Shell viewer={ctx.viewer} staff={staff} current="external">
       <p className="kicker">Outside this portal</p>
       <h1>External certification required</h1>
       <p className="callout">

@@ -2,9 +2,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { LESSONS, type Block } from "@/content/lessons";
 import { moduleById, moduleRequirement } from "@/content/catalog";
-import { pageStaff, pageViewer } from "@/server/access";
+import { requirePageGate } from "@/server/access";
 import { progressFor, reflectionsFor } from "@/server/repo";
-import { Shell, SignedOut } from "@/components/shell";
+import { Shell } from "@/components/shell";
+import { StaffLock } from "@/components/staff-lock";
 import { Reflections } from "@/components/reflections";
 
 export default async function ModulePage({ params }: { params: Promise<{ id: string }> }) {
@@ -13,12 +14,12 @@ export default async function ModulePage({ params }: { params: Promise<{ id: str
   const mod = moduleById(moduleId);
   const blocks = LESSONS[moduleId];
   if (!mod || !blocks) notFound();
-  const viewer = await pageViewer();
-  if (!viewer.ok) return <SignedOut reason={viewer.reason} />;
-  const staff = await pageStaff(viewer.viewer);
+  const gate = await requirePageGate();
+  if (gate.locked) return <StaffLock configured={gate.configured} />;
+  const { ctx, staff } = gate;
   if (!staff) {
     return (
-      <Shell viewer={viewer.viewer} staff={null}>
+      <Shell viewer={ctx.viewer} staff={null}>
         <p><Link href="/">Sign in</Link> to read this module.</p>
       </Shell>
     );
@@ -28,7 +29,7 @@ export default async function ModulePage({ params }: { params: Promise<{ id: str
   const prompts = blocks.filter((block): block is Extract<Block, { t: "prompt" }> => block.t === "prompt");
   const requirement = moduleRequirement(staff.role, moduleId);
   return (
-    <Shell viewer={viewer.viewer} staff={staff} current="training">
+    <Shell viewer={ctx.viewer} staff={staff} current="training">
       <p className="kicker">Module {mod.id} · {requirement === "required" ? "Required for your role" : "Optional for your role"}</p>
       <h1>{mod.title}</h1>
       <p>{mod.audience} {mod.frequency}. About {mod.minutes}.</p>

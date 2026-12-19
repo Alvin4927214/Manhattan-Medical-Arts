@@ -1,24 +1,24 @@
 import { certificatePdf } from "@/server/certificate";
-import { jsonError, readViewer } from "@/server/http";
-import { requestManager, requestStaff } from "@/server/access";
+import { jsonError } from "@/server/http";
+import { openRead, requestManager, requestStaff } from "@/server/access";
 import { getStaff, progressFor } from "@/server/repo";
 
 export const runtime = "nodejs";
 
 export async function GET(request: Request, context: { params: Promise<{ moduleId: string }> }) {
-  const viewer = await readViewer(request);
-  if (!viewer.ok) return jsonError("Sign in required.", 401);
+  const access = await openRead(request);
+  if ("error" in access) return access.error;
   const { moduleId: raw } = await context.params;
   const moduleId = Number(raw);
   if (!Number.isInteger(moduleId) || moduleId < 1 || moduleId > 9) return jsonError("Unknown module.", 404);
   const url = new URL(request.url);
   const requestedId = url.searchParams.get("staffId");
-  let staff = await requestStaff(request, viewer.viewer);
+  let staff = await requestStaff(request, access.ctx);
   if (requestedId && requestedId !== staff?.id) {
-    const manager = await requestManager(request, viewer.viewer);
+    const manager = await requestManager(request, access.ctx);
     if (!manager) return jsonError("Manager access is required to download another employee's certificate.", 401);
     staff = await getStaff(requestedId);
-    if (!staff || staff.stage !== viewer.viewer.stage) return jsonError("Employee not found.", 404);
+    if (!staff || staff.stage !== access.ctx.stage) return jsonError("Employee not found.", 404);
   }
   if (!staff) return jsonError("Choose your name and work email to continue.", 401);
   const progress = await progressFor(staff.id);

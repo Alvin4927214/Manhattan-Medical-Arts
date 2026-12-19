@@ -52,19 +52,30 @@ function assert(condition, message) {
 const key = answersFromSource(await readFile("src/server/answer-key.ts", "utf8"));
 assert(key[1]?.length === 12 && key[9]?.length === 10, "answer key did not parse");
 
+const password = process.env.MMA_STAFF_ACCESS_PASSWORD ?? "";
+assert(password.length > 8, "Set MMA_STAFF_ACCESS_PASSWORD to the local test password.");
+const locked = await fetch(base + "/");
+const lockedHtml = await locked.text();
+assert(lockedHtml.includes("Staff access") && !lockedHtml.includes("Sexual Harassment Prevention"), "the portal was visible before the password");
 const jar = cookieJar();
+const bad = await api("/api/gate", { method: "POST", jar, body: { password: "not-the-password" } });
+assert(bad.status === 401, "a wrong staff password should be refused");
+const opened = await api("/api/gate", { method: "POST", jar, body: { password } });
+assert(opened.status === 200, `staff password ${opened.status} ${JSON.stringify(opened.payload)}`);
 const sign = await api("/api/session", {
   method: "POST",
   jar,
-  body: { firstName: "Alvin", lastName: "Singh", email: "dev@example.com", office: "manhattan", role: "admin" },
+  body: { firstName: "Alvin", lastName: "Singh", email: "alvin@mmedicalarts.com", office: "manhattan", role: "admin" },
 });
 assert(sign.status === 200, `sign-in ${sign.status} ${JSON.stringify(sign.payload)}`);
+const otherJar = cookieJar();
+await api("/api/gate", { method: "POST", jar: otherJar, body: { password } });
 const other = await api("/api/session", {
   method: "POST",
-  jar,
+  jar: otherJar,
   body: { firstName: "Other", lastName: "Person", email: "someone.else@mmedicalarts.com", office: "manhattan", role: "ma" },
 });
-assert(other.status === 403, "another work email should be refused");
+assert(other.status === 200, "a different work email should keep its own profile");
 
 const home = await fetch(base + "/training", { headers: { cookie: jar.header() } });
 const html = await home.text();

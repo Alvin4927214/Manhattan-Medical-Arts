@@ -4,8 +4,9 @@ import { sql } from "@/lib/db";
 
 const STAFF_COOKIE = "mma_staff";
 const MANAGER_COOKIE = "mma_mgr";
+const GATE_COOKIE = "mma_gate";
 
-export { STAFF_COOKIE, MANAGER_COOKIE };
+export { STAFF_COOKIE, MANAGER_COOKIE, GATE_COOKIE };
 
 async function signingKey(): Promise<string> {
   const rows = await sql<{ value: string }>("select value from app_kv where name = $1", ["session_key"]);
@@ -34,20 +35,38 @@ function unsign(token: string, key: string): string | null {
   return payload;
 }
 
-export async function sealStaff(staffId: string, sub: string, maxAgeSec: number): Promise<string> {
+export async function sealGate(maxAgeSec: number): Promise<string> {
   const exp = Date.now() + maxAgeSec * 1000;
-  const payload = Buffer.from(JSON.stringify({ sid: staffId, sub, exp }), "utf8").toString("base64url");
+  const payload = Buffer.from(JSON.stringify({ gate: true, exp }), "utf8").toString("base64url");
   return sign(payload, await signingKey());
 }
 
-export async function openStaff(token: string | undefined | null): Promise<{ sid: string; sub: string } | null> {
+export async function openGate(token: string | undefined | null): Promise<boolean> {
+  if (!token) return false;
+  const payload = unsign(token, await signingKey());
+  if (!payload) return false;
+  try {
+    const data = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as { gate?: boolean; exp?: number };
+    return data.gate === true && typeof data.exp === "number" && data.exp >= Date.now();
+  } catch {
+    return false;
+  }
+}
+
+export async function sealStaff(staffId: string, maxAgeSec: number): Promise<string> {
+  const exp = Date.now() + maxAgeSec * 1000;
+  const payload = Buffer.from(JSON.stringify({ sid: staffId, exp }), "utf8").toString("base64url");
+  return sign(payload, await signingKey());
+}
+
+export async function openStaff(token: string | undefined | null): Promise<{ sid: string } | null> {
   if (!token) return null;
   const payload = unsign(token, await signingKey());
   if (!payload) return null;
   try {
-    const data = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as { sid?: string; sub?: string; exp?: number };
-    if (!data.sid || !data.sub || typeof data.exp !== "number" || data.exp < Date.now()) return null;
-    return { sid: data.sid, sub: data.sub };
+    const data = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as { sid?: string; exp?: number };
+    if (!data.sid || typeof data.exp !== "number" || data.exp < Date.now()) return null;
+    return { sid: data.sid };
   } catch {
     return null;
   }

@@ -2,9 +2,10 @@ import Link from "next/link";
 import { MODULES } from "@/content/catalog";
 import { PRACTICE, ROLES, officeLabel, roleLabel } from "@/content/practice";
 import { managerMode } from "@/server/manager-auth";
-import { pageManager, pageStaff, pageViewer } from "@/server/access";
+import { pageManager, requirePageGate } from "@/server/access";
 import { roster, summarize } from "@/server/repo";
-import { Shell, SignedOut } from "@/components/shell";
+import { Shell } from "@/components/shell";
+import { StaffLock } from "@/components/staff-lock";
 import { AddPerson, CsvImport, ManagerLogin, ManagerLogout } from "@/components/manager-widgets";
 
 export const metadata = { title: "Manager dashboard" };
@@ -14,14 +15,14 @@ export default async function ManagerPage({
 }: {
   searchParams: Promise<{ q?: string; office?: string; role?: string; status?: string }>;
 }) {
-  const viewer = await pageViewer();
-  if (!viewer.ok) return <SignedOut reason={viewer.reason} />;
-  const staff = await pageStaff(viewer.viewer);
-  const gate = await pageManager(viewer.viewer);
+  const entry = await requirePageGate();
+  if (entry.locked) return <StaffLock configured={entry.configured} />;
+  const { ctx, staff } = entry;
+  const gate = await pageManager(ctx);
   const mode = managerMode();
   if (gate === "unconfigured") {
     return (
-      <Shell viewer={viewer.viewer} staff={staff} current="manager">
+      <Shell viewer={ctx.viewer} staff={staff} current="manager">
         <div className="card">
           <h1>Manager dashboard</h1>
           <p>The access code is not available to the published server yet. Copy MMA_MANAGER_ACCESS_CODE from the Secrets card. The dashboard stays closed until that value is present.</p>
@@ -31,7 +32,7 @@ export default async function ManagerPage({
   }
   if (gate !== "open") {
     return (
-      <Shell viewer={viewer.viewer} staff={staff} current="manager">
+      <Shell viewer={ctx.viewer} staff={staff} current="manager">
         <div className="card" style={{ maxWidth: 520 }}>
           <p className="kicker">Practice manager</p>
           <h1>Compliance dashboard</h1>
@@ -45,7 +46,7 @@ export default async function ManagerPage({
   const office = filters.office ?? "";
   const role = filters.role ?? "";
   const status = filters.status ?? "";
-  const people = await roster(viewer.viewer.stage);
+  const people = await roster(ctx.stage);
   const summary = summarize(people);
   const shown = people.filter((person) => {
     const haystack = `${person.staff.fullName} ${person.staff.email}`.toLowerCase();
@@ -57,7 +58,7 @@ export default async function ManagerPage({
     return true;
   });
   return (
-    <Shell viewer={viewer.viewer} staff={staff} current="manager">
+    <Shell viewer={ctx.viewer} staff={staff} current="manager">
       <div className="actions">
         <div>
           <p className="kicker">{PRACTICE.manager}</p>

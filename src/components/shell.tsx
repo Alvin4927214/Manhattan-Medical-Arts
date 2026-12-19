@@ -9,7 +9,7 @@ export function Shell({
   current,
   children,
 }: {
-  viewer: Viewer;
+  viewer: Viewer | null;
   staff: Staff | null;
   current?: "training" | "external" | "manager";
   children: React.ReactNode;
@@ -33,9 +33,6 @@ export function Shell({
           <p className="who">{staff.fullName} · {officeLabel(staff.office)} · {roleLabel(staff.role)}</p>
         ) : null}
       </header>
-      {viewer.simulated ? (
-        <p className="banner">Local preview. The signed-in viewer is simulated for this machine. The published private app uses your Grok Bot sign-in.</p>
-      ) : null}
       <main id="content">{children}</main>
       <footer className="footer">
         <p>{PRACTICE.name} · {PRACTICE.managerTitle} {PRACTICE.manager}</p>
@@ -47,15 +44,3 @@ export function Shell({
   );
 }
 
-export function SignedOut({ reason }: { reason: string }) {
-  return (
-    <div className="shell">
-      <main id="content" className="card">
-        <p className="kicker">Manhattan Medical Arts</p>
-        <h1>Staff training is closed</h1>
-        <p>This portal opens for a signed-in viewer. Publish it as a private app, sign in with Grok Bot, and reload.</p>
-        <p className="fine">Access check: {reason}</p>
-      </main>
-    </div>
-  );
-}

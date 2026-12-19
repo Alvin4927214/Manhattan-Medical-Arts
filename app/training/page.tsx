@@ -1,19 +1,20 @@
 import Link from "next/link";
 import { MODULES, externalForRole, moduleRequirement } from "@/content/catalog";
-import { pageStaff, pageViewer } from "@/server/access";
+import { requirePageGate } from "@/server/access";
 import { progressFor } from "@/server/repo";
-import { Shell, SignedOut } from "@/components/shell";
+import { Shell } from "@/components/shell";
+import { StaffLock } from "@/components/staff-lock";
 import { SignOutButton } from "@/components/sign-in-form";
 
 export const metadata = { title: "Modules" };
 
 export default async function TrainingPage() {
-  const viewer = await pageViewer();
-  if (!viewer.ok) return <SignedOut reason={viewer.reason} />;
-  const staff = await pageStaff(viewer.viewer);
+  const gate = await requirePageGate();
+  if (gate.locked) return <StaffLock configured={gate.configured} />;
+  const { ctx, staff } = gate;
   if (!staff) {
     return (
-      <Shell viewer={viewer.viewer} staff={null} current="training">
+      <Shell viewer={ctx.viewer} staff={null} current="training">
         <div className="card">
           <h1>Sign in to see your modules</h1>
           <p><Link href="/">Enter your name and work email</Link> to start or resume.</p>
@@ -27,7 +28,7 @@ export default async function TrainingPage() {
   const done = required.filter((mod) => byId.get(mod.id)?.attested).length;
   const external = externalForRole(staff.role);
   return (
-    <Shell viewer={viewer.viewer} staff={staff} current="training">
+    <Shell viewer={ctx.viewer} staff={staff} current="training">
       <p className="kicker">Your training</p>
       <h1>{done} of {required.length} required modules signed</h1>
       <p>Optional modules stay on the list. They do not block a fully compliant record. Passing score is 80%, and retakes keep your best score.</p>

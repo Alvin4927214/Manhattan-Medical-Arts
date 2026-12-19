@@ -2,20 +2,21 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { moduleById } from "@/content/catalog";
 import { PRACTICE, officeLabel, roleLabel } from "@/content/practice";
-import { pageStaff, pageViewer } from "@/server/access";
+import { requirePageGate } from "@/server/access";
 import { progressFor } from "@/server/repo";
-import { Shell, SignedOut } from "@/components/shell";
+import { Shell } from "@/components/shell";
+import { StaffLock } from "@/components/staff-lock";
 
 export default async function CertificatePage({ params }: { params: Promise<{ id: string }> }) {
   const moduleId = Number((await params).id);
   const mod = moduleById(moduleId);
   if (!mod) notFound();
-  const viewer = await pageViewer();
-  if (!viewer.ok) return <SignedOut reason={viewer.reason} />;
-  const staff = await pageStaff(viewer.viewer);
+  const gate = await requirePageGate();
+  if (gate.locked) return <StaffLock configured={gate.configured} />;
+  const { ctx, staff } = gate;
   if (!staff) {
     return (
-      <Shell viewer={viewer.viewer} staff={null}>
+      <Shell viewer={ctx.viewer} staff={null}>
         <p><Link href="/">Sign in</Link> to view a certificate.</p>
       </Shell>
     );
@@ -23,14 +24,14 @@ export default async function CertificatePage({ params }: { params: Promise<{ id
   const progress = (await progressFor(staff.id)).find((item) => item.moduleId === moduleId);
   if (!progress?.attested || progress.attestedScore == null) {
     return (
-      <Shell viewer={viewer.viewer} staff={staff} current="training">
+      <Shell viewer={ctx.viewer} staff={staff} current="training">
         <h1>Certificate not ready</h1>
         <p><Link href={`/training/${moduleId}/quiz`}>Pass the quiz</Link> and sign the attestation first.</p>
       </Shell>
     );
   }
   return (
-    <Shell viewer={viewer.viewer} staff={staff} current="training">
+    <Shell viewer={ctx.viewer} staff={staff} current="training">
       <div className="actions no-print">
         <a className="btn" href={`/api/certificate/${moduleId}`}>Download PDF</a>
         <Link className="btn-line" href="/training">All modules</Link>

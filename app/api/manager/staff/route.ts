@@ -1,18 +1,16 @@
 import { isOfficeId, isRoleId } from "@/content/practice";
-import { assertWrite, jsonError, readJson, readViewer } from "@/server/http";
-import { requestManager } from "@/server/access";
+import { jsonError, readJson } from "@/server/http";
+import { openWrite, requestManager } from "@/server/access";
 import { importCsv, legalName, normalizeEmail, normalizeName, upsertStaff } from "@/server/repo";
 
 export const runtime = "nodejs";
 
 async function gate(request: Request) {
-  const blocked = assertWrite(request);
-  if (blocked) return { error: blocked };
-  const viewer = await readViewer(request);
-  if (!viewer.ok) return { error: jsonError("Sign in required.", 401) };
-  const manager = await requestManager(request, viewer.viewer);
+  const access = await openWrite(request);
+  if ("error" in access) return access;
+  const manager = await requestManager(request, access.ctx);
   if (!manager) return { error: jsonError("Manager access code required.", 401) };
-  return { stage: viewer.viewer.stage };
+  return { stage: access.ctx.stage };
 }
 
 export async function POST(request: Request) {

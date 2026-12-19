@@ -2,9 +2,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { EXTERNAL_REQS, MODULES, moduleRequirement } from "@/content/catalog";
 import { officeLabel, roleLabel, type RoleId } from "@/content/practice";
-import { pageManager, pageStaff, pageViewer } from "@/server/access";
+import { pageManager, requirePageGate } from "@/server/access";
 import { externalRecords, getStaff, hepBFor, progressFor } from "@/server/repo";
-import { Shell, SignedOut } from "@/components/shell";
+import { Shell } from "@/components/shell";
+import { StaffLock } from "@/components/staff-lock";
 import { ExternalEditor, ResetDelete } from "@/components/manager-widgets";
 
 const HEP_LABEL: Record<string, string> = {
@@ -16,25 +17,25 @@ const HEP_LABEL: Record<string, string> = {
 
 export default async function EmployeePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const viewer = await pageViewer();
-  if (!viewer.ok) return <SignedOut reason={viewer.reason} />;
-  const actor = await pageStaff(viewer.viewer);
-  const gate = await pageManager(viewer.viewer);
+  const entry = await requirePageGate();
+  if (entry.locked) return <StaffLock configured={entry.configured} />;
+  const { ctx, staff: actor } = entry;
+  const gate = await pageManager(ctx);
   if (gate !== "open") {
     return (
-      <Shell viewer={viewer.viewer} staff={actor} current="manager">
+      <Shell viewer={ctx.viewer} staff={actor} current="manager">
         <p><Link href="/manager">Enter the manager access code</Link> to open an employee record.</p>
       </Shell>
     );
   }
   const employee = await getStaff(id);
-  if (!employee || employee.stage !== viewer.viewer.stage) notFound();
+  if (!employee || employee.stage !== ctx.stage) notFound();
   const progress = await progressFor(employee.id);
   const hep = await hepBFor(employee.id);
   const records = await externalRecords(employee.id);
   const byReq = new Map(records.map((record) => [record.requirementId, record]));
   return (
-    <Shell viewer={viewer.viewer} staff={actor} current="manager">
+    <Shell viewer={ctx.viewer} staff={actor} current="manager">
       <p className="kicker"><Link href="/manager">All employees</Link></p>
       <h1>{employee.fullName}</h1>
       <p>{employee.email} · {officeLabel(employee.office)} · {roleLabel(employee.role)}</p>
