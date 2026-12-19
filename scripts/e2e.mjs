@@ -1,0 +1,163 @@
+import { readFile } from "node:fs/promises";
+
+const base = process.env.BASE_URL ?? "http://127.0.0.1:3210";
+
+function answersFromSource(source) {
+  const map = {};
+  for (const match of source.matchAll(/(\d+):\s*\[([^\]]+)\]/g)) {
+    map[Number(match[1])] = [...match[2].matchAll(/"([A-D])"/g)].map((item) => item[1]);
+  }
+  return map;
+}
+
+function cookieJar() {
+  const jar = new Map();
+  return {
+    store(response) {
+      const headers = typeof response.headers.getSetCookie === "function" ? response.headers.getSetCookie() : [];
+      for (const line of headers) {
+        const [pair] = line.split(";");
+        const eq = pair.indexOf("=");
+        jar.set(pair.slice(0, eq), pair.slice(eq + 1));
+      }
+    },
+    header() {
+      return [...jar.entries()].map(([key, value]) => `${key}=${value}`).join("; ");
+    },
+  };
+}
+
+async function api(path, { method = "GET", body, jar } = {}) {
+  const response = await fetch(base + path, {
+    method,
+    headers: {
+      ...(body ? { "content-type": "application/json" } : {}),
+      ...(jar?.header() ? { cookie: jar.header() } : {}),
+      origin: base,
+      "sec-fetch-site": "same-origin",
+    },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  jar?.store(response);
+  const type = response.headers.get("content-type") ?? "";
+  const payload = type.includes("json") ? await response.json() : Buffer.from(await response.arrayBuffer());
+  return { status: response.status, payload, type };
+}
+
+function assert(condition, message) {
+  if (!condition) throw new Error(message);
+}
+
+const key = answersFromSource(await readFile("src/server/answer-key.ts", "utf8"));
+assert(key[1]?.length === 12 && key[9]?.length === 10, "answer key did not parse");
+
+const jar = cookieJar();
+const sign = await api("/api/session", {
+  method: "POST",
+  jar,
+  body: { fullName: "Alvin Singh", email: "alvin@mmedicalarts.com", office: "manhattan", role: "admin" },
+});
+assert(sign.status === 200, `sign-in ${sign.status}`);
+
+const home = await fetch(base + "/training", { headers: { cookie: jar.header() } });
+const html = await home.text();
+assert(home.status === 200 && html.includes("Sexual Harassment Prevention"), "module list did not render");
+
+const wrong = key[2].map((letter, index) => (index === 0 ? (letter === "A" ? "B" : "A") : letter));
+for (let i = 1; i < wrong.length; i += 1) if (wrong[i] === key[2][i]) wrong[i] = wrong[i] === "A" ? "B" : "A";
+const failed = await api("/api/quiz", { method: "POST", jar, body: { moduleId: 2, selections: wrong } });
+assert(failed.status === 200 && failed.payload.passed === false, "a wrong quiz should fail");
+assert(!JSON.stringify(failed.payload).includes("mma-answer-key"), "quiz response leaked the sentinel");
+assert(!("answers" in failed.payload), "quiz response included an answer field");
+
+const passed = await api("/api/quiz", { method: "POST", jar, body: { moduleId: 2, selections: key[2] } });
+assert(passed.status === 200 && passed.payload.passed === true && passed.payload.score >= 80, "correct quiz should pass");
+assert(passed.payload.bestScore >= passed.payload.score, "best score was not kept");
+
+const low = key[2].map((letter, index) => (index < 3 ? (letter === "A" ? "B" : "A") : letter));
+const retake = await api("/api/quiz", { method: "POST", jar, body: { moduleId: 2, selections: low } });
+assert(retake.payload.passed === false && retake.payload.bestScore === passed.payload.bestScore, "a lower retake replaced the best score");
+
+const attest = await api("/api/attest", {
+  method: "POST",
+  jar,
+  body: {
+    moduleId: 2,
+    signedName: "Alvin Singh",
+    acks: ["self", "login", "report"],
+  },
+});
+assert(attest.status === 200 && attest.payload.signedAtEt.includes("Eastern") || /ET|EST|EDT/.test(attest.payload.signedAtEt), `attestation time ${attest.payload.signedAtEt}`);
+
+const pdf = await api("/api/certificate/2", { jar });
+assert(pdf.status === 200 && pdf.type.includes("pdf"), "certificate was not a PDF");
+assert(pdf.payload.subarray(0, 4).toString() === "%PDF", "certificate bytes are not a PDF");
+
+const hepQuiz = await api("/api/quiz", { method: "POST", jar, body: { moduleId: 3, selections: key[3] } });
+assert(hepQuiz.payload.passed === true, "module 3 should pass");
+const hep = await api("/api/attest", {
+  method: "POST",
+  jar,
+  body: {
+    moduleId: 3,
+    signedName: "Alvin Singh",
+    acks: ["self", "plan", "live", "vaccine"],
+    hepB: { election: "decline", alreadyDates: "", ackDecline: true, signedName: "Alvin Singh" },
+  },
+});
+assert(hep.status === 200, `hep attestation ${hep.status} ${JSON.stringify(hep.payload)}`);
+
+const manager = await api("/api/manager/session", { method: "POST", jar, body: {} });
+assert(manager.status === 200, `manager preview ${manager.status} ${JSON.stringify(manager.payload)}`);
+
+const added = await api("/api/manager/staff", {
+  method: "POST",
+  jar,
+  body: { fullName: "Test Employee", email: "test.employee@mmedicalarts.com", office: "forest_hills", role: "billing" },
+});
+assert(added.status === 200, "add person failed");
+
+const imported = await api("/api/manager/staff", {
+  method: "PUT",
+  jar,
+  body: { csv: "full_name,email,office,role\nMina Patel,mina@mmedicalarts.com,Forest Hills,Front Desk\n" },
+});
+assert(imported.status === 200 && imported.payload.created === 1, `import ${JSON.stringify(imported.payload)}`);
+
+const dashboard = await fetch(base + "/manager", { headers: { cookie: jar.header() } });
+const dash = await dashboard.text();
+assert(dash.includes("Test Employee") && dash.includes("Mina Patel") && dash.includes("Fully compliant"), "dashboard did not list staff");
+
+const csvRes = await fetch(base + "/api/manager/export", {
+  headers: { cookie: jar.header(), "sec-fetch-site": "same-origin" },
+});
+const csv = await csvRes.text();
+assert(csvRes.status === 200, "export failed");
+assert(!/hepatitis/i.test(csv), "general CSV included a hepatitis B election");
+assert(!/decline/i.test(csv), "general CSV included the vaccine declination");
+assert(csv.includes("Mina Patel") && csv.includes("Alvin Singh"), "CSV missing roster rows");
+
+const record = await fetch(base + `/manager/staff/${added.payload.id}`, { headers: { cookie: jar.header() } });
+const recordHtml = await record.text();
+assert(recordHtml.includes("Reset training records") && recordHtml.includes("Delete employee"), "reset and delete controls missing");
+
+const reset = await api(`/api/manager/staff/${added.payload.id}`, { method: "POST", jar });
+assert(reset.status === 200, "reset failed");
+const removed = await api(`/api/manager/staff/${added.payload.id}`, {
+  method: "DELETE",
+  jar,
+  body: { confirmEmail: "test.employee@mmedicalarts.com" },
+});
+assert(removed.status === 200, "delete failed");
+const after = await fetch(base + "/manager", { headers: { cookie: jar.header() } });
+const afterHtml = await after.text();
+assert(!afterHtml.includes("test.employee@mmedicalarts.com"), "deleted employee still listed");
+
+const alvin = dash.match(/href="\/manager\/staff\/([^"]+)"[^>]*>Alvin Singh/);
+assert(alvin, "could not find Alvin's record link");
+const alvinPage = await fetch(base + `/manager/staff/${alvin[1]}`, { headers: { cookie: jar.header() } });
+const alvinHtml = await alvinPage.text();
+assert(alvinHtml.includes("Confidential medical record"), "individual record missing the hepatitis B label");
+assert(alvinHtml.includes("Declined, OSHA Appendix A"), "individual record missing the election");
+
+console.log("e2e ok");
