@@ -17,11 +17,13 @@ const DECLINE =
 export function AttestForm({
   moduleId,
   checks,
-  fullName,
+  firstName,
+  lastName,
 }: {
   moduleId: number;
   checks: { id: string; label: string }[];
-  fullName: string;
+  firstName: string;
+  lastName: string;
 }) {
   const router = useRouter();
   const [error, setError] = useState("");
@@ -36,7 +38,8 @@ export function AttestForm({
     const acks = checks.map((check) => check.id).filter((id) => form.get(id) === "on");
     const payload: Record<string, unknown> = {
       moduleId,
-      signedName: form.get("signedName"),
+      signedFirst: form.get("signedFirst"),
+      signedLast: form.get("signedLast"),
       acks,
     };
     if (moduleId === 1) {
@@ -50,7 +53,8 @@ export function AttestForm({
         election: form.get("election"),
         alreadyDates: form.get("alreadyDates"),
         ackDecline: form.get("ackDecline") === "on",
-        signedName: form.get("hepName"),
+        signedFirst: form.get("hepFirst"),
+        signedLast: form.get("hepLast"),
       };
     }
     const response = await fetch("/api/attest", {
@@ -127,15 +131,19 @@ export function AttestForm({
               </label>
             </>
           ) : null}
-          <label>
-            Sign the election with your full name
-            <input name="hepName" required placeholder={fullName} />
-          </label>
+          <p>Sign the election with your first and last name.</p>
+          <label>First name<input name="hepFirst" required autoComplete="given-name" /></label>
+          <label>Last name<input name="hepLast" required autoComplete="family-name" /></label>
         </fieldset>
       ) : null}
+      <p>Type your first and last name to sign. The certificate prints {firstName} {lastName}.</p>
       <label>
-        Electronic signature (type your full name)
-        <input name="signedName" required placeholder={fullName} autoComplete="name" />
+        First name
+        <input name="signedFirst" required autoComplete="given-name" />
+      </label>
+      <label>
+        Last name
+        <input name="signedLast" required autoComplete="family-name" />
       </label>
       <p className="fine">The signature time is recorded in Eastern Time.</p>
       {error ? <p className="error">{error}</p> : null}

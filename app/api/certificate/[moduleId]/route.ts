@@ -13,9 +13,9 @@ export async function GET(request: Request, context: { params: Promise<{ moduleI
   if (!Number.isInteger(moduleId) || moduleId < 1 || moduleId > 9) return jsonError("Unknown module.", 404);
   const url = new URL(request.url);
   const requestedId = url.searchParams.get("staffId");
-  let staff = await requestStaff(request, viewer.viewer.stage);
+  let staff = await requestStaff(request, viewer.viewer);
   if (requestedId && requestedId !== staff?.id) {
-    const manager = await requestManager(request, viewer.viewer.stage);
+    const manager = await requestManager(request, viewer.viewer);
     if (!manager) return jsonError("Manager access is required to download another employee's certificate.", 401);
     staff = await getStaff(requestedId);
     if (!staff || staff.stage !== viewer.viewer.stage) return jsonError("Employee not found.", 404);

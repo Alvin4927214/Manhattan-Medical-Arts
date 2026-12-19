@@ -12,7 +12,7 @@ export default async function CertificatePage({ params }: { params: Promise<{ id
   if (!mod) notFound();
   const viewer = await pageViewer();
   if (!viewer.ok) return <SignedOut reason={viewer.reason} />;
-  const staff = await pageStaff(viewer.viewer.stage);
+  const staff = await pageStaff(viewer.viewer);
   if (!staff) {
     return (
       <Shell viewer={viewer.viewer} staff={null}>

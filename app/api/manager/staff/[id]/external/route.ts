@@ -10,7 +10,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   if (blocked) return blocked;
   const viewer = await readViewer(request);
   if (!viewer.ok) return jsonError("Sign in required.", 401);
-  const manager = await requestManager(request, viewer.viewer.stage);
+  const manager = await requestManager(request, viewer.viewer);
   if (!manager) return jsonError("Manager access code required.", 401);
   const { id } = await context.params;
   const staff = await getStaff(id);

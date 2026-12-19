@@ -7,7 +7,7 @@ import { SignInForm } from "@/components/sign-in-form";
 export default async function HomePage() {
   const viewer = await pageViewer();
   if (!viewer.ok) return <SignedOut reason={viewer.reason} />;
-  const staff = await pageStaff(viewer.viewer.stage);
+  const staff = await pageStaff(viewer.viewer);
   return (
     <Shell viewer={viewer.viewer} staff={staff}>
       <section className="hero">
@@ -32,7 +32,14 @@ export default async function HomePage() {
               <Link className="btn" href="/training">Continue training</Link>
             </div>
           ) : null}
-          <SignInForm initial={staff ? { fullName: staff.fullName, email: staff.email, office: staff.office, role: staff.role } : undefined} />
+          {viewer.viewer.email ? (
+            <SignInForm
+              email={viewer.viewer.email}
+              initial={staff ? { firstName: staff.firstName, lastName: staff.lastName, office: staff.office, role: staff.role } : undefined}
+            />
+          ) : (
+            <p>This sign-in has no email, so a training profile cannot be opened.</p>
+          )}
         </div>
       </section>
     </Shell>

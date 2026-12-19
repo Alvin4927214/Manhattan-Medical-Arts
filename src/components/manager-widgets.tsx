@@ -62,7 +62,8 @@ export function AddPerson() {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
-        fullName: form.get("fullName"),
+        firstName: form.get("firstName"),
+        lastName: form.get("lastName"),
         email: form.get("email"),
         office: form.get("office"),
         role: form.get("role"),
@@ -81,7 +82,8 @@ export function AddPerson() {
   return (
     <form className="stack" onSubmit={onSubmit}>
       <h2>Add person</h2>
-      <label>Full name<input name="fullName" required minLength={2} /></label>
+      <label>First name<input name="firstName" required minLength={1} /></label>
+      <label>Last name<input name="lastName" required minLength={1} /></label>
       <label>Work email<input name="email" type="email" required /></label>
       <label>
         Office

@@ -34,32 +34,32 @@ function unsign(token: string, key: string): string | null {
   return payload;
 }
 
-export async function sealStaff(staffId: string, maxAgeSec: number): Promise<string> {
+export async function sealStaff(staffId: string, sub: string, maxAgeSec: number): Promise<string> {
   const exp = Date.now() + maxAgeSec * 1000;
-  const payload = Buffer.from(JSON.stringify({ sid: staffId, exp }), "utf8").toString("base64url");
+  const payload = Buffer.from(JSON.stringify({ sid: staffId, sub, exp }), "utf8").toString("base64url");
   return sign(payload, await signingKey());
 }
 
-export async function openStaff(token: string | undefined | null): Promise<string | null> {
+export async function openStaff(token: string | undefined | null): Promise<{ sid: string; sub: string } | null> {
   if (!token) return null;
   const payload = unsign(token, await signingKey());
   if (!payload) return null;
   try {
-    const data = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as { sid?: string; exp?: number };
-    if (!data.sid || typeof data.exp !== "number" || data.exp < Date.now()) return null;
-    return data.sid;
+    const data = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as { sid?: string; sub?: string; exp?: number };
+    if (!data.sid || !data.sub || typeof data.exp !== "number" || data.exp < Date.now()) return null;
+    return { sid: data.sid, sub: data.sub };
   } catch {
     return null;
   }
 }
 
-export async function sealManager(stage: string, maxAgeSec: number): Promise<string> {
+export async function sealManager(stage: string, sub: string, maxAgeSec: number): Promise<string> {
   const exp = Date.now() + maxAgeSec * 1000;
-  const payload = Buffer.from(JSON.stringify({ mgr: true, stage, exp }), "utf8").toString("base64url");
+  const payload = Buffer.from(JSON.stringify({ mgr: true, stage, sub, exp }), "utf8").toString("base64url");
   return sign(payload, await signingKey());
 }
 
-export async function openManager(token: string | undefined | null): Promise<{ stage: string } | null> {
+export async function openManager(token: string | undefined | null): Promise<{ stage: string; sub: string } | null> {
   if (!token) return null;
   const payload = unsign(token, await signingKey());
   if (!payload) return null;
@@ -67,10 +67,11 @@ export async function openManager(token: string | undefined | null): Promise<{ s
     const data = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as {
       mgr?: boolean;
       stage?: string;
+      sub?: string;
       exp?: number;
     };
-    if (data.mgr !== true || !data.stage || typeof data.exp !== "number" || data.exp < Date.now()) return null;
-    return { stage: data.stage };
+    if (data.mgr !== true || !data.stage || !data.sub || typeof data.exp !== "number" || data.exp < Date.now()) return null;
+    return { stage: data.stage, sub: data.sub };
   } catch {
     return null;
   }

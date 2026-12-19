@@ -16,8 +16,8 @@ export default async function ManagerPage({
 }) {
   const viewer = await pageViewer();
   if (!viewer.ok) return <SignedOut reason={viewer.reason} />;
-  const staff = await pageStaff(viewer.viewer.stage);
-  const gate = await pageManager(viewer.viewer.stage);
+  const staff = await pageStaff(viewer.viewer);
+  const gate = await pageManager(viewer.viewer);
   const mode = managerMode();
   if (gate === "unconfigured") {
     return (

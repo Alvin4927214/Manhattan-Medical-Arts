@@ -10,7 +10,7 @@ export async function POST(request: Request) {
   if (blocked) return blocked;
   const viewer = await readViewer(request);
   if (!viewer.ok) return jsonError("Sign in required.", 401);
-  const staff = await requestStaff(request, viewer.viewer.stage);
+  const staff = await requestStaff(request, viewer.viewer);
   if (!staff) return jsonError("Choose your name and work email to continue.", 401);
   if (!rateLimit(`reflect:${staff.id}`, 60, 60 * 60 * 1000)) return jsonError("Too many saves. Wait a few minutes.", 429);
   let body: unknown;

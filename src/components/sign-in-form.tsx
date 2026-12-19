@@ -5,9 +5,11 @@ import { useRouter } from "next/navigation";
 import { PRACTICE, ROLES } from "@/content/practice";
 
 export function SignInForm({
+  email,
   initial,
 }: {
-  initial?: { fullName: string; email: string; office: string; role: string };
+  email: string;
+  initial?: { firstName: string; lastName: string; office: string; role: string };
 }) {
   const router = useRouter();
   const [error, setError] = useState("");
@@ -22,8 +24,9 @@ export function SignInForm({
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
-        fullName: form.get("fullName"),
-        email: form.get("email"),
+        firstName: form.get("firstName"),
+        lastName: form.get("lastName"),
+        email,
         office: form.get("office"),
         role: form.get("role"),
       }),
@@ -41,13 +44,18 @@ export function SignInForm({
   return (
     <form className="stack" onSubmit={onSubmit}>
       <label>
-        Full name
-        <input name="fullName" autoComplete="name" required minLength={2} maxLength={120} defaultValue={initial?.fullName} />
+        First name
+        <input name="firstName" autoComplete="given-name" required minLength={1} maxLength={60} defaultValue={initial?.firstName} />
+      </label>
+      <label>
+        Last name
+        <input name="lastName" autoComplete="family-name" required minLength={1} maxLength={60} defaultValue={initial?.lastName} />
       </label>
       <label>
         Work email
-        <input name="email" type="email" autoComplete="email" required maxLength={160} defaultValue={initial?.email} />
+        <input name="email" type="email" value={email} readOnly />
       </label>
+      <p className="fine">Training stays on the email for this sign-in. Another person’s work email cannot be opened here.</p>
       <label>
         Office
         <select name="office" required defaultValue={initial?.office ?? ""}>
@@ -84,7 +92,7 @@ export function SignOutButton() {
         router.refresh();
       }}
     >
-      Switch person
+      Sign out of training
     </button>
   );
 }

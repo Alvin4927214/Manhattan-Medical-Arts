@@ -1,4 +1,5 @@
-import { readFile } from "node:fs/promises";
+import { execFileSync } from "node:child_process";
+import { readFile, writeFile } from "node:fs/promises";
 
 const base = process.env.BASE_URL ?? "http://127.0.0.1:3210";
 
@@ -55,9 +56,15 @@ const jar = cookieJar();
 const sign = await api("/api/session", {
   method: "POST",
   jar,
-  body: { fullName: "Alvin Singh", email: "alvin@mmedicalarts.com", office: "manhattan", role: "admin" },
+  body: { firstName: "Alvin", lastName: "Singh", email: "dev@example.com", office: "manhattan", role: "admin" },
 });
-assert(sign.status === 200, `sign-in ${sign.status}`);
+assert(sign.status === 200, `sign-in ${sign.status} ${JSON.stringify(sign.payload)}`);
+const other = await api("/api/session", {
+  method: "POST",
+  jar,
+  body: { firstName: "Other", lastName: "Person", email: "someone.else@mmedicalarts.com", office: "manhattan", role: "ma" },
+});
+assert(other.status === 403, "another work email should be refused");
 
 const home = await fetch(base + "/training", { headers: { cookie: jar.header() } });
 const html = await home.text();
@@ -83,7 +90,8 @@ const attest = await api("/api/attest", {
   jar,
   body: {
     moduleId: 2,
-    signedName: "Alvin Singh",
+    signedFirst: "Alvin",
+    signedLast: "Singh",
     acks: ["self", "login", "report"],
   },
 });
@@ -92,6 +100,9 @@ assert(attest.status === 200 && attest.payload.signedAtEt.includes("Eastern") ||
 const pdf = await api("/api/certificate/2", { jar });
 assert(pdf.status === 200 && pdf.type.includes("pdf"), "certificate was not a PDF");
 assert(pdf.payload.subarray(0, 4).toString() === "%PDF", "certificate bytes are not a PDF");
+await writeFile("/tmp/mma-cert.pdf", pdf.payload);
+const certificateText = execFileSync("python3", ["-c", "from pypdf import PdfReader; print(PdfReader('/tmp/mma-cert.pdf').pages[0].extract_text())"], { encoding: "utf8" });
+assert(certificateText.includes("Alvin Singh") && certificateText.includes("Signed by Alvin Singh"), "certificate omitted the full first and last name");
 
 const hepQuiz = await api("/api/quiz", { method: "POST", jar, body: { moduleId: 3, selections: key[3] } });
 assert(hepQuiz.payload.passed === true, "module 3 should pass");
@@ -100,9 +111,10 @@ const hep = await api("/api/attest", {
   jar,
   body: {
     moduleId: 3,
-    signedName: "Alvin Singh",
+    signedFirst: "Alvin",
+    signedLast: "Singh",
     acks: ["self", "plan", "live", "vaccine"],
-    hepB: { election: "decline", alreadyDates: "", ackDecline: true, signedName: "Alvin Singh" },
+    hepB: { election: "decline", alreadyDates: "", ackDecline: true, signedFirst: "Alvin", signedLast: "Singh" },
   },
 });
 assert(hep.status === 200, `hep attestation ${hep.status} ${JSON.stringify(hep.payload)}`);
@@ -113,7 +125,7 @@ assert(manager.status === 200, `manager preview ${manager.status} ${JSON.stringi
 const added = await api("/api/manager/staff", {
   method: "POST",
   jar,
-  body: { fullName: "Test Employee", email: "test.employee@mmedicalarts.com", office: "forest_hills", role: "billing" },
+  body: { firstName: "Test", lastName: "Employee", email: "test.employee@mmedicalarts.com", office: "forest_hills", role: "billing" },
 });
 assert(added.status === 200, "add person failed");
 

@@ -10,7 +10,7 @@ export const metadata = { title: "Modules" };
 export default async function TrainingPage() {
   const viewer = await pageViewer();
   if (!viewer.ok) return <SignedOut reason={viewer.reason} />;
-  const staff = await pageStaff(viewer.viewer.stage);
+  const staff = await pageStaff(viewer.viewer);
   if (!staff) {
     return (
       <Shell viewer={viewer.viewer} staff={null} current="training">

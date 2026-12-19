@@ -9,7 +9,7 @@ async function gate(request: Request, id: string) {
   if (blocked) return { error: blocked };
   const viewer = await readViewer(request);
   if (!viewer.ok) return { error: jsonError("Sign in required.", 401) };
-  const manager = await requestManager(request, viewer.viewer.stage);
+  const manager = await requestManager(request, viewer.viewer);
   if (!manager) return { error: jsonError("Manager access code required.", 401) };
   const staff = await getStaff(id);
   if (!staff || staff.stage !== viewer.viewer.stage) return { error: jsonError("Employee not found.", 404) };

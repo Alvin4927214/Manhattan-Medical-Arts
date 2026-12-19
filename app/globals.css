@@ -179,8 +179,32 @@ tr:hover .name-col { background: #fffaf3; }
 .reading table { min-width: 520px; }
 .prompt { margin: 0 0 14px; }
 .quiz { display: grid; gap: 16px; }
-.question { border: 1px solid var(--line); border-radius: 16px; padding: 14px; background: white; }
-.choice { display: flex; gap: 10px; align-items: flex-start; color: var(--ink); margin-top: 8px; }
+.question {
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: white;
+  margin: 0;
+  padding: 18px 16px 16px;
+  min-inline-size: 0;
+}
+.q-title {
+  margin: 0 0 12px;
+  padding: 0;
+  color: var(--ink);
+  font-weight: 650;
+  line-height: 1.4;
+}
+.question legend {
+  display: block;
+  float: left;
+  width: 100%;
+  margin: 0 0 8px;
+  padding: 0;
+  font-weight: 650;
+  color: var(--ink);
+}
+.choice { display: flex; gap: 10px; align-items: flex-start; color: var(--ink); margin-top: 10px; }
+.question .choice:first-of-type { margin-top: 0; }
 .choice input { width: auto; min-height: 0; margin-top: 4px; }
 .scale { display: grid; gap: 8px; }
 .hep { border: 1px solid var(--copper); background: #fff8f3; border-radius: 16px; padding: 14px; }

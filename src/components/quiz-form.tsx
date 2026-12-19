@@ -40,7 +40,7 @@ export function QuizForm({ moduleId, questions }: { moduleId: number; questions:
     <form className="quiz" onSubmit={onSubmit}>
       {questions.map((question, index) => (
         <fieldset className="question" key={question.prompt}>
-          <legend>{index + 1}. {question.prompt}</legend>
+          <p className="q-title">{index + 1}. {question.prompt}</p>
           {question.choices.map((choice) => (
             <label className="choice" key={choice.key}>
               <input type="radio" name={`q${index}`} value={choice.key} required />

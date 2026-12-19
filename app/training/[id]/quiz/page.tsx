@@ -15,7 +15,7 @@ export default async function QuizPage({ params }: { params: Promise<{ id: strin
   if (!mod || !questions) notFound();
   const viewer = await pageViewer();
   if (!viewer.ok) return <SignedOut reason={viewer.reason} />;
-  const staff = await pageStaff(viewer.viewer.stage);
+  const staff = await pageStaff(viewer.viewer);
   if (!staff) {
     return (
       <Shell viewer={viewer.viewer} staff={null}>

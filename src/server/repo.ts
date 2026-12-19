@@ -7,30 +7,44 @@ import { isOfficeId, isRoleId, officeLabel, roleLabel, type OfficeId, type RoleI
 export type Staff = {
   id: string;
   stage: string;
+  firstName: string;
+  lastName: string;
   fullName: string;
   email: string;
   office: OfficeId;
   role: RoleId;
+  viewerSub: string;
 };
 
 type StaffRow = {
   id: string;
   stage: string;
   full_name: string;
+  first_name: string;
+  last_name: string;
   email: string;
   office: string;
   role: string;
+  viewer_sub: string;
 };
+
+const STAFF_FIELDS = "id, stage, full_name, first_name, last_name, email, office, role, viewer_sub";
 
 function mapStaff(row: StaffRow): Staff | null {
   if (!isOfficeId(row.office) || !isRoleId(row.role)) return null;
+  const firstName = row.first_name || "";
+  const lastName = row.last_name || "";
+  const combined = [firstName, lastName].filter(Boolean).join(" ");
   return {
     id: row.id,
     stage: row.stage,
-    fullName: row.full_name,
+    firstName,
+    lastName,
+    fullName: combined || row.full_name,
     email: row.email,
     office: row.office,
     role: row.role,
+    viewerSub: row.viewer_sub || "",
   };
 }
 
@@ -42,40 +56,58 @@ export function normalizeName(name: string): string {
   return name.trim().replace(/\s+/g, " ");
 }
 
+export function legalName(firstName: string, lastName: string): string | null {
+  const first = normalizeName(firstName);
+  const last = normalizeName(lastName);
+  if (first.length < 1 || last.length < 1 || first.length > 60 || last.length > 60) return null;
+  const full = `${first} ${last}`;
+  if (full.length > 120) return null;
+  return full;
+}
+
 export async function getStaff(id: string): Promise<Staff | null> {
-  const rows = await sql<StaffRow>("select id, stage, full_name, email, office, role from staff where id = $1", [id]);
+  const rows = await sql<StaffRow>(`select ${STAFF_FIELDS} from staff where id = $1`, [id]);
+  return rows[0] ? mapStaff(rows[0]) : null;
+}
+
+export async function getStaffByEmail(stage: string, email: string): Promise<Staff | null> {
+  const rows = await sql<StaffRow>(`select ${STAFF_FIELDS} from staff where stage = $1 and email = $2`, [stage, normalizeEmail(email)]);
   return rows[0] ? mapStaff(rows[0]) : null;
 }
 
 export async function upsertStaff(input: {
   stage: string;
-  fullName: string;
+  firstName: string;
+  lastName: string;
   email: string;
   office: OfficeId;
   role: RoleId;
+  viewerSub?: string;
 }): Promise<Staff> {
   const email = normalizeEmail(input.email);
-  const fullName = normalizeName(input.fullName);
-  const existing = await sql<StaffRow>(
-    "select id, stage, full_name, email, office, role from staff where stage = $1 and email = $2",
-    [input.stage, email],
-  );
+  const fullName = legalName(input.firstName, input.lastName);
+  if (!fullName) throw new Error("A first and last name are required.");
+  const firstName = normalizeName(input.firstName);
+  const lastName = normalizeName(input.lastName);
+  const viewerSub = input.viewerSub ?? "";
+  const existing = await sql<StaffRow>(`select ${STAFF_FIELDS} from staff where stage = $1 and email = $2`, [input.stage, email]);
   if (existing[0]) {
     const rows = await sql<StaffRow>(
-      `update staff set full_name = $1, office = $2, role = $3, updated_at = now()
-       where id = $4
-       returning id, stage, full_name, email, office, role`,
-      [fullName, input.office, input.role, existing[0].id],
+      `update staff set full_name = $1, first_name = $2, last_name = $3, office = $4, role = $5,
+         viewer_sub = case when $6 = '' then viewer_sub else $6 end, updated_at = now()
+       where id = $7
+       returning ${STAFF_FIELDS}`,
+      [fullName, firstName, lastName, input.office, input.role, viewerSub, existing[0].id],
     );
     const staff = mapStaff(rows[0]);
     if (!staff) throw new Error("Could not save the profile.");
     return staff;
   }
   const rows = await sql<StaffRow>(
-    `insert into staff (id, stage, full_name, email, office, role)
-     values ($1, $2, $3, $4, $5, $6)
-     returning id, stage, full_name, email, office, role`,
-    [randomUUID(), input.stage, fullName, email, input.office, input.role],
+    `insert into staff (id, stage, full_name, first_name, last_name, email, office, role, viewer_sub)
+     values ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+     returning ${STAFF_FIELDS}`,
+    [randomUUID(), input.stage, fullName, firstName, lastName, email, input.office, input.role, viewerSub],
   );
   const staff = mapStaff(rows[0]);
   if (!staff) throw new Error("Could not save the profile.");
@@ -272,7 +304,7 @@ export type RosterPerson = {
 
 export async function roster(stage: string): Promise<RosterPerson[]> {
   const people = await sql<StaffRow>(
-    "select id, stage, full_name, email, office, role from staff where stage = $1 order by full_name asc limit 2000",
+    `select ${STAFF_FIELDS} from staff where stage = $1 order by full_name asc limit 2000`,
     [stage],
   );
   const attempts = await sql<{ staff_id: string; module_id: number; best: string | number; passed: boolean }>(
@@ -525,8 +557,11 @@ export async function importCsv(stage: string, text: string): Promise<{ created:
     const email = normalizeEmail(line[emailCol] ?? "");
     const office = OFFICE_ALIASES[(line[officeCol] ?? "").trim().toLowerCase()];
     const role = ROLE_ALIASES[(line[roleCol] ?? "").trim().toLowerCase()];
-    if (fullName.length < 2 || fullName.length > 120) {
-      errors.push({ line: lineNo, message: "Full name must be 2 to 120 characters." });
+    const space = fullName.indexOf(" ");
+    const firstName = space > 0 ? fullName.slice(0, space) : "";
+    const lastName = space > 0 ? fullName.slice(space + 1) : "";
+    if (!legalName(firstName, lastName)) {
+      errors.push({ line: lineNo, message: "Enter a first and last name in full_name." });
       continue;
     }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 160) {
@@ -542,7 +577,7 @@ export async function importCsv(stage: string, text: string): Promise<{ created:
       continue;
     }
     const before = await sql<{ id: string }>("select id from staff where stage = $1 and email = $2", [stage, email]);
-    await upsertStaff({ stage, fullName, email, office, role });
+    await upsertStaff({ stage, firstName, lastName, email, office, role });
     if (before[0]) updated += 1;
     else created += 1;
   }

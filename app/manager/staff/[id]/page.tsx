@@ -18,8 +18,8 @@ export default async function EmployeePage({ params }: { params: Promise<{ id: s
   const { id } = await params;
   const viewer = await pageViewer();
   if (!viewer.ok) return <SignedOut reason={viewer.reason} />;
-  const actor = await pageStaff(viewer.viewer.stage);
-  const gate = await pageManager(viewer.viewer.stage);
+  const actor = await pageStaff(viewer.viewer);
+  const gate = await pageManager(viewer.viewer);
   if (gate !== "open") {
     return (
       <Shell viewer={viewer.viewer} staff={actor} current="manager">

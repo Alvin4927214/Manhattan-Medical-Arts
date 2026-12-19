@@ -8,7 +8,7 @@ export const metadata = { title: "External credentials" };
 export default async function ExternalPage() {
   const viewer = await pageViewer();
   if (!viewer.ok) return <SignedOut reason={viewer.reason} />;
-  const staff = await pageStaff(viewer.viewer.stage);
+  const staff = await pageStaff(viewer.viewer);
   const mine = staff ? externalForRole(staff.role) : [];
   const mineIds = new Set(mine.map((item) => item.id));
   return (

@@ -14,8 +14,11 @@ const problems = [];
 page.on("pageerror", (error) => problems.push(`pageerror: ${error.message}`));
 
 await page.goto(base);
-await page.getByLabel("Full name").fill("Alvin Singh");
-await page.getByLabel("Work email").fill("alvin.browser@mmedicalarts.com");
+await page.getByLabel("First name").fill("Alvin");
+await page.getByLabel("Last name").fill("Singh");
+const email = page.locator('input[name="email"]');
+if ((await email.inputValue()) !== "dev@example.com") problems.push(`work email was ${await email.inputValue()}`);
+if (await email.isEditable()) problems.push("work email should stay on the signed-in account");
 await page.locator('select[name="office"]').selectOption("forest_hills");
 await page.locator('select[name="role"]').selectOption("ma");
 await page.getByRole("button", { name: "Start training" }).click();
@@ -38,6 +41,11 @@ if (count !== 12) problems.push(`module 1 quiz count ${count}`);
 for (let i = 0; i < count; i += 1) {
   await questions.nth(i).locator(`input[value="${key[1][i]}"]`).check();
 }
+const box = await questions.first().boundingBox();
+const titleBox = await questions.first().locator(".q-title").boundingBox();
+if (!box || !titleBox || titleBox.y < box.y + 8) problems.push("quiz question text is not inside the card");
+const choiceBox = await questions.first().locator(".choice").first().boundingBox();
+if (!titleBox || !choiceBox || choiceBox.y < titleBox.y + titleBox.height) problems.push("answer choices sit above the question");
 await page.getByRole("button", { name: "Submit quiz" }).click();
 await page.getByText("Passing score.").waitFor();
 await page.getByRole("link", { name: "Sign the attestation" }).click();
@@ -45,7 +53,9 @@ await page.waitForURL("**/attest");
 for (const box of await page.locator('input[type="checkbox"]').all()) await box.check();
 const scales = ["understand", "report", "agencies", "retaliation", "bystander", "scenarios", "clear"];
 for (const name of scales) await page.locator(`input[name="${name}"][value="agree"]`).check();
-await page.getByLabel("Electronic signature (type your full name)").fill("Alvin Singh");
+const signFields = page.getByLabel("First name");
+await signFields.nth(0).fill("Alvin");
+await page.getByLabel("Last name").nth(0).fill("Singh");
 await page.getByRole("button", { name: "Sign attestation" }).click();
 await page.getByText("Signed by Alvin Singh").waitFor();
 await page.getByRole("link", { name: "View certificate" }).click();

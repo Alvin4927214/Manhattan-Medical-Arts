@@ -31,7 +31,7 @@ export async function POST(request: Request) {
     const code = typeof (body as { code?: unknown }).code === "string" ? (body as { code: string }).code : "";
     if (!codeMatches(code, mode.secret)) return jsonError("That access code is not valid.", 401);
   }
-  const token = await sealManager(viewer.viewer.stage, 60 * 60 * 12);
+  const token = await sealManager(viewer.viewer.stage, viewer.viewer.sub, 60 * 60 * 12);
   const response = NextResponse.json(
     { ok: true, localPreview: mode.mode === "local-preview" },
     { headers: { "cache-control": "private, no-store" } },

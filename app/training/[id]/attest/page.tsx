@@ -14,7 +14,7 @@ export default async function AttestPage({ params }: { params: Promise<{ id: str
   if (!mod || !checks) notFound();
   const viewer = await pageViewer();
   if (!viewer.ok) return <SignedOut reason={viewer.reason} />;
-  const staff = await pageStaff(viewer.viewer.stage);
+  const staff = await pageStaff(viewer.viewer);
   if (!staff) {
     return (
       <Shell viewer={viewer.viewer} staff={null}>
@@ -43,7 +43,7 @@ export default async function AttestPage({ params }: { params: Promise<{ id: str
       ) : (
         <>
           <p>Best passing score: {progress.best?.toFixed(1)}%. Type your full name to sign. The time is stored in Eastern Time.</p>
-          <AttestForm moduleId={moduleId} checks={checks} fullName={staff.fullName} />
+          <AttestForm moduleId={moduleId} checks={checks} firstName={staff.firstName} lastName={staff.lastName} />
         </>
       )}
     </Shell>

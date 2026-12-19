@@ -7,7 +7,7 @@ export const runtime = "nodejs";
 export async function GET(request: Request) {
   const viewer = await readViewer(request);
   if (!viewer.ok) return jsonError("Sign in required.", 401);
-  const manager = await requestManager(request, viewer.viewer.stage);
+  const manager = await requestManager(request, viewer.viewer);
   if (!manager) return jsonError("Manager access code required.", 401);
   const site = request.headers.get("sec-fetch-site");
   if (site && site !== "same-origin" && site !== "none") return jsonError("Forbidden.", 403);
