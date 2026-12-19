@@ -3,9 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { PRACTICE, ROLES } from "@/content/practice";
-import { managerModeLabel } from "@/components/manager-copy";
-
-export function ManagerLogin({ localPreview }: { localPreview: boolean }) {
+export function ManagerSetup() {
   const router = useRouter();
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
@@ -18,7 +16,50 @@ export function ManagerLogin({ localPreview }: { localPreview: boolean }) {
     const response = await fetch("/api/manager/session", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ code: form.get("code") ?? "" }),
+      body: JSON.stringify({
+        setup: true,
+        code: form.get("code"),
+        fullName: form.get("fullName"),
+        email: form.get("email"),
+        passphrase: form.get("passphrase"),
+      }),
+    });
+    const data = (await response.json().catch(() => ({}))) as { error?: string };
+    setPending(false);
+    if (!response.ok) {
+      setError(data.error ?? "Could not create the manager account.");
+      return;
+    }
+    router.refresh();
+  }
+
+  return (
+    <form className="stack" onSubmit={onSubmit}>
+      <p>Create the first manager account. The setup code from the Secrets card is used only this once. After that, sign in with your email and personal passphrase.</p>
+      <label>Setup code<input name="code" type="password" autoComplete="off" required /></label>
+      <label>Full name<input name="fullName" required minLength={2} /></label>
+      <label>Email<input name="email" type="email" required /></label>
+      <label>Personal passphrase<input name="passphrase" type="password" required minLength={8} autoComplete="new-password" /></label>
+      {error ? <p className="error">{error}</p> : null}
+      <button className="btn" type="submit" disabled={pending}>{pending ? "Creating…" : "Create manager account"}</button>
+    </form>
+  );
+}
+
+export function ManagerSignIn() {
+  const router = useRouter();
+  const [error, setError] = useState("");
+  const [pending, setPending] = useState(false);
+
+  async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setPending(true);
+    setError("");
+    const form = new FormData(event.currentTarget);
+    const response = await fetch("/api/manager/session", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ email: form.get("email"), passphrase: form.get("passphrase") }),
     });
     const data = (await response.json().catch(() => ({}))) as { error?: string };
     setPending(false);
@@ -31,19 +72,11 @@ export function ManagerLogin({ localPreview }: { localPreview: boolean }) {
 
   return (
     <form className="stack" onSubmit={onSubmit}>
-      {localPreview ? (
-        <p>This local preview has no manager code configured, so you can open the dashboard here. The published app asks for the code from your Secrets card.</p>
-      ) : (
-        <p>Enter the manager access code from the Secrets card. It is checked on the server and is not stored in the page.</p>
-      )}
-      {localPreview ? null : (
-        <label>
-          {managerModeLabel}
-          <input name="code" type="password" autoComplete="current-password" required />
-        </label>
-      )}
+      <p>Sign in with your own manager email and passphrase. The shared setup code does not open employee records.</p>
+      <label>Email<input name="email" type="email" required autoComplete="username" /></label>
+      <label>Personal passphrase<input name="passphrase" type="password" required minLength={8} autoComplete="current-password" /></label>
       {error ? <p className="error">{error}</p> : null}
-      <button className="btn" type="submit" disabled={pending}>{pending ? "Checking…" : localPreview ? "Open dashboard preview" : "Open dashboard"}</button>
+      <button className="btn" type="submit" disabled={pending}>{pending ? "Checking…" : "Open dashboard"}</button>
     </form>
   );
 }
@@ -51,6 +84,7 @@ export function ManagerLogin({ localPreview }: { localPreview: boolean }) {
 export function AddPerson() {
   const router = useRouter();
   const [error, setError] = useState("");
+  const [invite, setInvite] = useState("");
   const [pending, setPending] = useState(false);
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
@@ -69,12 +103,13 @@ export function AddPerson() {
         role: form.get("role"),
       }),
     });
-    const data = (await response.json().catch(() => ({}))) as { error?: string };
+    const data = (await response.json().catch(() => ({}))) as { error?: string; inviteCode?: string };
     setPending(false);
     if (!response.ok) {
       setError(data.error ?? "Could not add that person.");
       return;
     }
+    if (data.inviteCode) setInvite(data.inviteCode);
     event.currentTarget.reset();
     router.refresh();
   }
@@ -97,6 +132,7 @@ export function AddPerson() {
           {ROLES.map((role) => <option key={role.id} value={role.id}>{role.label}</option>)}
         </select>
       </label>
+      {invite ? <p className="callout">Invite code for this employee: <strong>{invite}</strong>. Copy it now and give it only to them. You can also open their record later to view or reissue it.</p> : null}
       {error ? <p className="error">{error}</p> : null}
       <button className="btn" type="submit" disabled={pending}>{pending ? "Saving…" : "Add person"}</button>
     </form>
@@ -106,6 +142,7 @@ export function AddPerson() {
 export function CsvImport() {
   const router = useRouter();
   const [message, setMessage] = useState("");
+  const [issued, setIssued] = useState<{ email: string; fullName: string; inviteCode: string }[]>([]);
   const [pending, setPending] = useState(false);
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
@@ -118,13 +155,14 @@ export function CsvImport() {
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ csv }),
     });
-    const data = (await response.json().catch(() => ({}))) as { error?: string; created?: number; updated?: number; errors?: { line: number; message: string }[] };
+    const data = (await response.json().catch(() => ({}))) as { error?: string; created?: number; updated?: number; errors?: { line: number; message: string }[]; issued?: { email: string; fullName: string; inviteCode: string }[] };
     setPending(false);
     if (!response.ok) {
       setMessage(data.error ?? "Import failed.");
       return;
     }
     const problems = (data.errors ?? []).slice(0, 8).map((item) => `Line ${item.line}: ${item.message}`).join(" ");
+    setIssued(data.issued ?? []);
     setMessage(`Added ${data.created ?? 0}, updated ${data.updated ?? 0}. ${problems}`);
     router.refresh();
   }
@@ -137,6 +175,14 @@ export function CsvImport() {
         <textarea name="csv" required spellCheck={false} placeholder={"full_name,email,office,role\nAda Lopez,ada@mmedicalarts.com,Manhattan,Medical Assistant / MA"} />
       </label>
       {message ? <p>{message}</p> : null}
+      {issued.length > 0 ? (
+        <div className="callout">
+          <p>Give each new person only their own invite code. These codes are also on each employee record until they redeem them.</p>
+          <ul>
+            {issued.map((person) => <li key={person.email}>{person.fullName} ({person.email}): <strong>{person.inviteCode}</strong></li>)}
+          </ul>
+        </div>
+      ) : null}
       <button className="btn-line" type="submit" disabled={pending}>{pending ? "Importing…" : "Import roster"}</button>
     </form>
   );
@@ -242,6 +288,40 @@ export function ExternalEditor({
       {message ? <p>{message}</p> : null}
       <button className="btn-line" type="submit">Save credential note</button>
     </form>
+  );
+}
+
+export function InviteCode({ initialCode, redeemed, staffId }: { initialCode: string; redeemed: boolean; staffId: string }) {
+  const router = useRouter();
+  const [code, setCode] = useState(initialCode);
+  const [used, setUsed] = useState(redeemed);
+  const [error, setError] = useState("");
+  const [pending, setPending] = useState(false);
+
+  async function reissue() {
+    if (!window.confirm("Reissue this invite? Their current passphrase will stop working until they redeem the new code.")) return;
+    setPending(true);
+    setError("");
+    const response = await fetch(`/api/manager/staff/${staffId}/invite`, { method: "POST" });
+    const data = (await response.json().catch(() => ({}))) as { error?: string; inviteCode?: string };
+    setPending(false);
+    if (!response.ok || !data.inviteCode) {
+      setError(data.error ?? "Could not reissue the invite.");
+      return;
+    }
+    setCode(data.inviteCode);
+    setUsed(false);
+    router.refresh();
+  }
+
+  return (
+    <div className="stack">
+      <h2>Invite code</h2>
+      {used ? <p>This employee has redeemed an invite and set a personal passphrase.</p> : <p>Give this code only to this employee. They redeem it once and choose their own passphrase.</p>}
+      {code && !used ? <p className="callout">Invite code: <strong>{code}</strong><br />Invite link path: <strong>/?code={code}</strong></p> : null}
+      <button className="btn-line" type="button" onClick={reissue} disabled={pending}>{pending ? "Reissuing…" : used ? "Reissue invite code" : "Reissue invite code"}</button>
+      {error ? <p className="error">{error}</p> : null}
+    </div>
   );
 }
 

@@ -5,7 +5,8 @@ import { Shell } from "@/components/shell";
 import { SignInForm } from "@/components/sign-in-form";
 import { StaffLock } from "@/components/staff-lock";
 
-export default async function HomePage() {
+export default async function HomePage({ searchParams }: { searchParams: Promise<{ code?: string }> }) {
+  const code = (await searchParams).code ?? "";
   const gate = await requirePageGate();
   if (gate.locked) return <StaffLock configured={gate.configured} />;
   const { ctx, staff } = gate;
@@ -27,13 +28,14 @@ export default async function HomePage() {
         </div>
         <div className="card">
           <h2>{staff ? "You are signed in" : "Start or resume"}</h2>
-          <p>Use your first name, last name, and work email. That profile keeps your quizzes, signatures, and certificates.</p>
+          <p>Use your first name, last name, and work email. Your manager’s invite code starts your record, and your personal passphrase is the only way back in.</p>
           {staff ? (
             <div className="actions">
               <Link className="btn" href="/training">Continue training</Link>
             </div>
           ) : null}
           <SignInForm
+            inviteCode={code}
             initial={staff ? { firstName: staff.firstName, lastName: staff.lastName, email: staff.email, office: staff.office, role: staff.role } : undefined}
           />
         </div>

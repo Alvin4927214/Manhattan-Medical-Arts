@@ -1,12 +1,12 @@
 import Link from "next/link";
 import { MODULES } from "@/content/catalog";
 import { PRACTICE, ROLES, officeLabel, roleLabel } from "@/content/practice";
-import { managerMode } from "@/server/manager-auth";
 import { pageManager, requirePageGate } from "@/server/access";
+import { recentAudit } from "@/server/accounts";
 import { roster, summarize } from "@/server/repo";
 import { Shell } from "@/components/shell";
 import { StaffLock } from "@/components/staff-lock";
-import { AddPerson, CsvImport, ManagerLogin, ManagerLogout } from "@/components/manager-widgets";
+import { AddPerson, CsvImport, ManagerLogout, ManagerSetup, ManagerSignIn } from "@/components/manager-widgets";
 
 export const metadata = { title: "Manager dashboard" };
 
@@ -19,24 +19,23 @@ export default async function ManagerPage({
   if (entry.locked) return <StaffLock configured={entry.configured} />;
   const { ctx, staff } = entry;
   const gate = await pageManager(ctx);
-  const mode = managerMode();
-  if (gate === "unconfigured") {
+  if (gate.kind === "unconfigured") {
     return (
       <Shell viewer={ctx.viewer} staff={staff} current="manager">
         <div className="card">
           <h1>Manager dashboard</h1>
-          <p>The access code is not available to the published server yet. Copy MMA_TRAINING_MANAGER_ACCESS_CODE from the Secrets card. The dashboard stays closed until that value is present.</p>
+          <p>The setup code is not available to the published server yet. Copy MMA_TRAINING_MANAGER_ACCESS_CODE from the Secrets card to create the first manager account.</p>
         </div>
       </Shell>
     );
   }
-  if (gate !== "open") {
+  if (gate.kind !== "open") {
     return (
       <Shell viewer={ctx.viewer} staff={staff} current="manager">
-        <div className="card" style={{ maxWidth: 520 }}>
+        <div className="card" style={{ maxWidth: 560 }}>
           <p className="kicker">Practice manager</p>
           <h1>Compliance dashboard</h1>
-          <ManagerLogin localPreview={mode.mode === "local-preview"} />
+          {gate.kind === "setup" ? <ManagerSetup /> : <ManagerSignIn />}
         </div>
       </Shell>
     );
@@ -48,6 +47,7 @@ export default async function ManagerPage({
   const status = filters.status ?? "";
   const people = await roster(ctx.stage);
   const summary = summarize(people);
+  const audit = await recentAudit(ctx.stage);
   const shown = people.filter((person) => {
     const haystack = `${person.staff.fullName} ${person.staff.email}`.toLowerCase();
     if (q && !haystack.includes(q)) return false;
@@ -66,9 +66,7 @@ export default async function ManagerPage({
         </div>
         <ManagerLogout />
       </div>
-      {mode.mode === "local-preview" ? (
-        <p className="banner">Local preview is open without the Secrets card code. The published app requires MMA_TRAINING_MANAGER_ACCESS_CODE.</p>
-      ) : null}
+      <p>Signed in as {gate.manager.fullName} ({gate.manager.email}).</p>
       <div className="stats">
         <div className="stat"><b>{summary.count}</b><span>Staff</span></div>
         <div className="stat"><b>{summary.compliant}</b><span>Fully compliant</span></div>
@@ -138,6 +136,18 @@ export default async function ManagerPage({
           </tbody>
         </table>
       </div>
+      <section className="card" style={{ marginTop: 18 }}>
+        <h2>Audit log</h2>
+        {audit.length === 0 ? <p>No manager actions yet.</p> : (
+          <ul>
+            {audit.map((event) => (
+              <li key={`${event.createdAt}-${event.action}-${event.target}`}>
+                {event.createdAt} · {event.managerEmail} · {event.action}{event.target ? ` · ${event.target}` : ""}{event.detail ? ` · ${event.detail}` : ""}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
       <div className="grid modules" style={{ marginTop: 18 }}>
         <div className="card"><AddPerson /></div>
         <div className="card"><CsvImport /></div>

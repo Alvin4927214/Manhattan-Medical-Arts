@@ -1,8 +1,9 @@
 import "server-only";
 import { cookies } from "next/headers";
 import { GATE_COOKIE, MANAGER_COOKIE, STAFF_COOKIE, openGate, openManager, openStaff } from "@/server/session";
-import { managerMode } from "@/server/manager-auth";
+import { managerSetupSecret } from "@/server/manager-auth";
 import { staffAccessSecret } from "@/server/staff-gate";
+import { countManagers, getManager, staffPassphraseVersion, type ManagerAccount } from "@/server/accounts";
 import { getStaff, type Staff } from "@/server/repo";
 import { assertWrite, jsonError, readViewer, type Viewer } from "@/server/http";
 
@@ -14,10 +15,6 @@ export type PortalContext = {
 function cookieValue(header: string, name: string): string | null {
   const pair = header.split(";").map((part) => part.trim()).find((part) => part.startsWith(`${name}=`));
   return pair ? decodeURIComponent(pair.slice(name.length + 1)) : null;
-}
-
-export function managerSubject(viewer: Viewer | null): string {
-  return viewer?.sub || "portal";
 }
 
 export async function portalContext(request?: Request): Promise<PortalContext> {
@@ -63,33 +60,47 @@ export async function openRead(request: Request): Promise<{ error: Response } | 
   return { ctx: await portalContext(request) };
 }
 
-export async function pageStaff(ctx: PortalContext): Promise<Staff | null> {
-  const jar = await cookies();
-  const opened = await openStaff(jar.get(STAFF_COOKIE)?.value);
+async function staffFromToken(token: string | null | undefined, stage: string): Promise<Staff | null> {
+  const opened = await openStaff(token);
   if (!opened) return null;
   const staff = await getStaff(opened.sid);
-  if (!staff || staff.stage !== ctx.stage) return null;
+  if (!staff || staff.stage !== stage) return null;
+  if ((await staffPassphraseVersion(staff.id)) !== opened.version) return null;
   return staff;
+}
+
+export async function pageStaff(ctx: PortalContext): Promise<Staff | null> {
+  const jar = await cookies();
+  return staffFromToken(jar.get(STAFF_COOKIE)?.value, ctx.stage);
 }
 
 export async function requestStaff(request: Request, ctx: PortalContext): Promise<Staff | null> {
-  const opened = await openStaff(cookieValue(request.headers.get("cookie") ?? "", STAFF_COOKIE));
-  if (!opened) return null;
-  const staff = await getStaff(opened.sid);
-  if (!staff || staff.stage !== ctx.stage) return null;
-  return staff;
+  return staffFromToken(cookieValue(request.headers.get("cookie") ?? "", STAFF_COOKIE), ctx.stage);
 }
 
-export async function pageManager(ctx: PortalContext): Promise<"open" | "closed" | "unconfigured"> {
-  if (managerMode().mode === "published-missing") return "unconfigured";
+export type ManagerGate =
+  | { kind: "unconfigured" }
+  | { kind: "setup" }
+  | { kind: "closed" }
+  | { kind: "open"; manager: ManagerAccount };
+
+export async function pageManager(ctx: PortalContext): Promise<ManagerGate> {
   const jar = await cookies();
   const session = await openManager(jar.get(MANAGER_COOKIE)?.value);
-  if (!session || session.stage !== ctx.stage || session.sub !== managerSubject(ctx.viewer)) return "closed";
-  return "open";
+  if (session && session.stage === ctx.stage) {
+    const manager = await getManager(session.managerId);
+    if (manager && manager.stage === ctx.stage) return { kind: "open", manager };
+  }
+  const managers = await countManagers(ctx.stage);
+  if (managers === 0 && !managerSetupSecret()) return { kind: "unconfigured" };
+  if (managers === 0) return { kind: "setup" };
+  return { kind: "closed" };
 }
 
-export async function requestManager(request: Request, ctx: PortalContext): Promise<boolean> {
-  if (managerMode().mode === "published-missing") return false;
+export async function requestManager(request: Request, ctx: PortalContext): Promise<ManagerAccount | null> {
   const session = await openManager(cookieValue(request.headers.get("cookie") ?? "", MANAGER_COOKIE));
-  return Boolean(session && session.stage === ctx.stage && session.sub === managerSubject(ctx.viewer));
+  if (!session || session.stage !== ctx.stage) return null;
+  const manager = await getManager(session.managerId);
+  if (!manager || manager.stage !== ctx.stage) return null;
+  return manager;
 }

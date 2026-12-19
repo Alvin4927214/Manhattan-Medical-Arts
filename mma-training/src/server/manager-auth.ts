@@ -1,17 +1,9 @@
 import "server-only";
 import { createHash, timingSafeEqual } from "node:crypto";
 
-export type ManagerMode =
-  | { mode: "code"; secret: string }
-  | { mode: "published-missing" }
-  | { mode: "local-preview" };
-
-export function managerMode(): ManagerMode {
+export function managerSetupSecret(): string | null {
   const secret = (process.env.MMA_TRAINING_MANAGER_ACCESS_CODE ?? process.env.MMA_MANAGER_ACCESS_CODE ?? "").trim();
-  const published = (process.env.CURSOR_APP_ID?.trim() ?? "") !== "";
-  if (secret !== "") return { mode: "code", secret };
-  if (published) return { mode: "published-missing" };
-  return { mode: "local-preview" };
+  return secret === "" ? null : secret;
 }
 
 export function codeMatches(input: string, secret: string): boolean {

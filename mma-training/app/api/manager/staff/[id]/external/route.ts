@@ -1,6 +1,7 @@
 import { EXTERNAL_REQS } from "@/content/catalog";
 import { jsonError, readJson } from "@/server/http";
 import { openWrite, requestManager } from "@/server/access";
+import { writeAudit } from "@/server/accounts";
 import { getStaff, saveExternal } from "@/server/repo";
 
 export const runtime = "nodejs";
@@ -9,7 +10,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   const access = await openWrite(request);
   if ("error" in access) return access.error;
   const manager = await requestManager(request, access.ctx);
-  if (!manager) return jsonError("Manager access code required.", 401);
+  if (!manager) return jsonError("Sign in as a manager first.", 401);
   const { id } = await context.params;
   const staff = await getStaff(id);
   if (!staff || staff.stage !== access.ctx.stage) return jsonError("Employee not found.", 404);
@@ -26,5 +27,6 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   const expiresOn = typeof data.expiresOn === "string" ? data.expiresOn.trim().slice(0, 40) : "";
   const verifiedBy = typeof data.verifiedBy === "string" ? data.verifiedBy.trim().slice(0, 120) : "";
   await saveExternal(staff.id, { requirementId, onFile: data.onFile === true, completedOn, expiresOn, verifiedBy });
+  await writeAudit({ stage: access.ctx.stage, manager, action: "update_external_credential", target: staff.email, detail: requirementId });
   return Response.json({ ok: true }, { headers: { "cache-control": "private, no-store" } });
 }

@@ -1,6 +1,7 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { sql, type Sql } from "@/lib/db";
+import { newInviteCode } from "@/server/passphrase";
 import { EXTERNAL_REQS, MODULES, moduleRequirement, requiredModuleIds } from "@/content/catalog";
 import { isOfficeId, isRoleId, officeLabel, roleLabel, type OfficeId, type RoleId } from "@/content/practice";
 
@@ -535,20 +536,21 @@ const OFFICE_ALIASES: Record<string, OfficeId> = {
   "forest-hills": "forest_hills",
 };
 
-export async function importCsv(stage: string, text: string): Promise<{ created: number; updated: number; errors: { line: number; message: string }[] }> {
+export async function importCsv(stage: string, text: string): Promise<{ created: number; updated: number; errors: { line: number; message: string }[]; issued: { email: string; fullName: string; inviteCode: string }[] }> {
   const table = parseCsv(text);
-  if (table.length < 2) return { created: 0, updated: 0, errors: [{ line: 1, message: "Add a header row and at least one person." }] };
+  if (table.length < 2) return { created: 0, updated: 0, errors: [{ line: 1, message: "Add a header row and at least one person." }], issued: [] };
   const header = table[0].map((value) => value.trim().toLowerCase());
   const nameCol = header.indexOf("full_name") >= 0 ? header.indexOf("full_name") : header.indexOf("name");
   const emailCol = header.indexOf("email") >= 0 ? header.indexOf("email") : header.indexOf("work_email");
   const officeCol = header.indexOf("office");
   const roleCol = header.indexOf("role");
   if (nameCol < 0 || emailCol < 0 || officeCol < 0 || roleCol < 0) {
-    return { created: 0, updated: 0, errors: [{ line: 1, message: "Header must include full_name, email, office, and role." }] };
+    return { created: 0, updated: 0, errors: [{ line: 1, message: "Header must include full_name, email, office, and role." }], issued: [] };
   }
   const data = table.slice(1, 501);
   let created = 0;
   let updated = 0;
+  const issued: { email: string; fullName: string; inviteCode: string }[] = [];
   const errors: { line: number; message: string }[] = [];
   for (let i = 0; i < data.length; i += 1) {
     const line = data[i];
@@ -577,10 +579,23 @@ export async function importCsv(stage: string, text: string): Promise<{ created:
       continue;
     }
     const before = await sql<{ id: string }>("select id from staff where stage = $1 and email = $2", [stage, email]);
-    await upsertStaff({ stage, firstName, lastName, email, office, role });
-    if (before[0]) updated += 1;
-    else created += 1;
+    if (before[0]) {
+      await sql(
+        `update staff set full_name = $1, first_name = $2, last_name = $3, office = $4, role = $5, updated_at = now() where id = $6`,
+        [legalName(firstName, lastName), firstName, lastName, office, role, before[0].id],
+      );
+      updated += 1;
+    } else {
+      const inviteCode = newInviteCode();
+      await sql(
+        `insert into staff (id, stage, full_name, first_name, last_name, email, office, role, viewer_sub, passphrase_hash, passphrase_salt, passphrase_version, invite_code)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, '', '', '', 0, $9)`,
+        [randomUUID(), stage, legalName(firstName, lastName), firstName, lastName, email, office, role, inviteCode],
+      );
+      issued.push({ email, fullName: legalName(firstName, lastName) ?? "", inviteCode });
+      created += 1;
+    }
   }
   if (table.length > 501) errors.push({ line: 502, message: "Only the first 500 people were imported." });
-  return { created, updated, errors };
+  return { created, updated, errors, issued };
 }

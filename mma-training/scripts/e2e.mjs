@@ -52,8 +52,10 @@ function assert(condition, message) {
 const key = answersFromSource(await readFile("src/server/answer-key.ts", "utf8"));
 assert(key[1]?.length === 12 && key[9]?.length === 10, "answer key did not parse");
 
-const password = process.env.MMA_STAFF_ACCESS_PASSWORD ?? "";
-assert(password.length > 8, "Set MMA_STAFF_ACCESS_PASSWORD to the local test password.");
+const password = process.env.MMA_TRAINING_STAFF_ACCESS_PASSWORD || process.env.MMA_STAFF_ACCESS_PASSWORD || "";
+const managerCode = process.env.MMA_TRAINING_MANAGER_ACCESS_CODE || process.env.MMA_MANAGER_ACCESS_CODE || "";
+assert(password.length > 8, "Set MMA_TRAINING_STAFF_ACCESS_PASSWORD for this check.");
+assert(managerCode.length > 8, "Set MMA_TRAINING_MANAGER_ACCESS_CODE for this check.");
 const locked = await fetch(base + "/");
 const lockedHtml = await locked.text();
 assert(lockedHtml.includes("Staff access") && !lockedHtml.includes("Sexual Harassment Prevention"), "the portal was visible before the password");
@@ -62,20 +64,44 @@ const bad = await api("/api/gate", { method: "POST", jar, body: { password: "not
 assert(bad.status === 401, "a wrong staff password should be refused");
 const opened = await api("/api/gate", { method: "POST", jar, body: { password } });
 assert(opened.status === 200, `staff password ${opened.status} ${JSON.stringify(opened.payload)}`);
-const sign = await api("/api/session", {
+const setup = await api("/api/manager/session", {
+  method: "POST",
+  jar,
+  body: { setup: true, code: managerCode, fullName: "Alvin Singh", email: "alvin.manager@mmedicalarts.com", passphrase: "manager-pass-phrase" },
+});
+assert(setup.status === 200, `manager setup ${setup.status} ${JSON.stringify(setup.payload)}`);
+const alvinStaff = await api("/api/manager/staff", {
   method: "POST",
   jar,
   body: { firstName: "Alvin", lastName: "Singh", email: "alvin@mmedicalarts.com", office: "manhattan", role: "admin" },
 });
-assert(sign.status === 200, `sign-in ${sign.status} ${JSON.stringify(sign.payload)}`);
-const otherJar = cookieJar();
-await api("/api/gate", { method: "POST", jar: otherJar, body: { password } });
-const other = await api("/api/session", {
+assert(alvinStaff.status === 200 && alvinStaff.payload.inviteCode, "Alvin invite was not issued");
+const trishana = await api("/api/manager/staff", {
   method: "POST",
-  jar: otherJar,
-  body: { firstName: "Other", lastName: "Person", email: "someone.else@mmedicalarts.com", office: "manhattan", role: "ma" },
+  jar,
+  body: { firstName: "Trishana", lastName: "Persaud", email: "trishana@mmedicalarts.com", office: "forest_hills", role: "front" },
 });
-assert(other.status === 200, "a different work email should keep its own profile");
+assert(trishana.status === 200 && trishana.payload.inviteCode && trishana.payload.inviteCode !== alvinStaff.payload.inviteCode, "Trishana did not get her own invite");
+const thief = cookieJar();
+await api("/api/gate", { method: "POST", jar: thief, body: { password } });
+const stolen = await api("/api/session", {
+  method: "POST",
+  jar: thief,
+  body: { firstName: "Alvin", lastName: "Singh", email: "alvin@mmedicalarts.com", office: "manhattan", role: "admin", inviteCode: trishana.payload.inviteCode, passphrase: "thief-pass-phrase" },
+});
+assert(stolen.status === 401, "another employee's invite opened Alvin's profile");
+const sign = await api("/api/session", {
+  method: "POST",
+  jar,
+  body: { firstName: "Alvin", lastName: "Singh", email: "alvin@mmedicalarts.com", office: "manhattan", role: "admin", inviteCode: alvinStaff.payload.inviteCode, passphrase: "alvin-pass-phrase" },
+});
+assert(sign.status === 200, `redeem ${sign.status} ${JSON.stringify(sign.payload)}`);
+const reuse = await api("/api/session", {
+  method: "POST",
+  jar: thief,
+  body: { firstName: "Not", lastName: "Alvin", email: "alvin@mmedicalarts.com", office: "manhattan", role: "billing", inviteCode: alvinStaff.payload.inviteCode, passphrase: "other-pass-phrase" },
+});
+assert(reuse.status === 401, "a used invite or wrong passphrase overwrote the profile");
 
 const home = await fetch(base + "/training", { headers: { cookie: jar.header() } });
 const html = await home.text();
@@ -130,9 +156,6 @@ const hep = await api("/api/attest", {
 });
 assert(hep.status === 200, `hep attestation ${hep.status} ${JSON.stringify(hep.payload)}`);
 
-const manager = await api("/api/manager/session", { method: "POST", jar, body: {} });
-assert(manager.status === 200, `manager preview ${manager.status} ${JSON.stringify(manager.payload)}`);
-
 const added = await api("/api/manager/staff", {
   method: "POST",
   jar,
@@ -149,13 +172,14 @@ assert(imported.status === 200 && imported.payload.created === 1, `import ${JSON
 
 const dashboard = await fetch(base + "/manager", { headers: { cookie: jar.header() } });
 const dash = await dashboard.text();
-assert(dash.includes("Test Employee") && dash.includes("Mina Patel") && dash.includes("Fully compliant"), "dashboard did not list staff");
+assert(dash.includes("Test Employee") && dash.includes("Mina Patel") && dash.includes("Trishana") && dash.includes("Audit log"), "dashboard did not list staff or the audit log");
 
 const csvRes = await fetch(base + "/api/manager/export", {
   headers: { cookie: jar.header(), "sec-fetch-site": "same-origin" },
 });
 const csv = await csvRes.text();
 assert(csvRes.status === 200, "export failed");
+assert(!csv.includes(alvinStaff.payload.inviteCode), "CSV included an invite code");
 assert(!/hepatitis/i.test(csv), "general CSV included a hepatitis B election");
 assert(!/decline/i.test(csv), "general CSV included the vaccine declination");
 assert(csv.includes("Mina Patel") && csv.includes("Alvin Singh"), "CSV missing roster rows");
@@ -174,7 +198,7 @@ const removed = await api(`/api/manager/staff/${added.payload.id}`, {
 assert(removed.status === 200, "delete failed");
 const after = await fetch(base + "/manager", { headers: { cookie: jar.header() } });
 const afterHtml = await after.text();
-assert(!afterHtml.includes("test.employee@mmedicalarts.com"), "deleted employee still listed");
+assert(afterHtml.includes("delete_employee") && !afterHtml.includes(">Test Employee<"), "deleted employee still listed");
 
 const alvin = dash.match(/href="\/manager\/staff\/([^"]+)"[^>]*>Alvin Singh/);
 assert(alvin, "could not find Alvin's record link");

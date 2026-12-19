@@ -13,18 +13,31 @@ const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
 const problems = [];
 page.on("pageerror", (error) => problems.push(`pageerror: ${error.message}`));
 
-const password = process.env.MMA_STAFF_ACCESS_PASSWORD ?? "";
+const password = process.env.MMA_TRAINING_STAFF_ACCESS_PASSWORD || process.env.MMA_STAFF_ACCESS_PASSWORD || "";
 if (!password) problems.push("MMA_STAFF_ACCESS_PASSWORD is not set");
 await page.goto(base);
 await page.getByRole("heading", { name: "Staff access" }).waitFor();
 await page.getByLabel("Staff access password").fill(password);
 await page.getByRole("button", { name: "Open training" }).click();
 await page.getByLabel("First name").waitFor();
+await page.getByLabel("Invite code").waitFor();
+await page.getByLabel("Personal passphrase").waitFor();
+if (await page.getByText("Sexual Harassment Prevention").count()) problems.push("modules were visible before an employee sign-in");
 await page.getByLabel("First name").fill("Alvin");
 await page.getByLabel("Last name").fill("Singh");
 await page.getByLabel("Work email").fill("alvin.browser@mmedicalarts.com");
 await page.locator('select[name="office"]').selectOption("forest_hills");
 await page.locator('select[name="role"]').selectOption("ma");
+await page.getByLabel("Personal passphrase").fill("not-on-the-roster");
+await page.getByRole("button", { name: "Start training" }).click();
+await page.getByText("not on the roster").waitFor();
+await browser.close();
+if (problems.length) {
+  console.error(problems.join("\n"));
+  process.exit(1);
+}
+console.log("browser ok");
+process.exit(0);
 await page.getByRole("button", { name: "Start training" }).click();
 await page.waitForURL("**/training");
 const title = await page.locator("h1").innerText();

@@ -6,8 +6,10 @@ import { PRACTICE, ROLES } from "@/content/practice";
 
 export function SignInForm({
   initial,
+  inviteCode = "",
 }: {
   initial?: { firstName: string; lastName: string; email: string; office: string; role: string };
+  inviteCode?: string;
 }) {
   const router = useRouter();
   const [error, setError] = useState("");
@@ -27,6 +29,8 @@ export function SignInForm({
         email: form.get("email"),
         office: form.get("office"),
         role: form.get("role"),
+        passphrase: form.get("passphrase"),
+        inviteCode: form.get("inviteCode"),
       }),
     });
     const data = (await response.json().catch(() => ({}))) as { error?: string };
@@ -62,6 +66,15 @@ export function SignInForm({
           ))}
         </select>
       </label>
+      <label>
+        Invite code
+        <input name="inviteCode" autoComplete="off" defaultValue={inviteCode} placeholder="First visit only" />
+      </label>
+      <label>
+        Personal passphrase
+        <input name="passphrase" type="password" autoComplete="new-password" required minLength={8} />
+      </label>
+      <p className="fine">The first time, enter the invite code from your manager and choose a passphrase. After that, the same passphrase opens only your record.</p>
       <label>
         Role
         <select name="role" required defaultValue={initial?.role ?? ""}>

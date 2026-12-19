@@ -3,10 +3,11 @@ import { notFound } from "next/navigation";
 import { EXTERNAL_REQS, MODULES, moduleRequirement } from "@/content/catalog";
 import { officeLabel, roleLabel, type RoleId } from "@/content/practice";
 import { pageManager, requirePageGate } from "@/server/access";
+import { staffInvite, writeAudit } from "@/server/accounts";
 import { externalRecords, getStaff, hepBFor, progressFor } from "@/server/repo";
 import { Shell } from "@/components/shell";
 import { StaffLock } from "@/components/staff-lock";
-import { ExternalEditor, ResetDelete } from "@/components/manager-widgets";
+import { ExternalEditor, InviteCode, ResetDelete } from "@/components/manager-widgets";
 
 const HEP_LABEL: Record<string, string> = {
   accept: "Accepted the vaccination series",
@@ -21,15 +22,17 @@ export default async function EmployeePage({ params }: { params: Promise<{ id: s
   if (entry.locked) return <StaffLock configured={entry.configured} />;
   const { ctx, staff: actor } = entry;
   const gate = await pageManager(ctx);
-  if (gate !== "open") {
+  if (gate.kind !== "open") {
     return (
       <Shell viewer={ctx.viewer} staff={actor} current="manager">
-        <p><Link href="/manager">Enter the manager access code</Link> to open an employee record.</p>
+        <p><Link href="/manager">Sign in as a manager</Link> to open an employee record.</p>
       </Shell>
     );
   }
   const employee = await getStaff(id);
   if (!employee || employee.stage !== ctx.stage) notFound();
+  const invite = await staffInvite(employee.id);
+  await writeAudit({ stage: ctx.stage, manager: gate.manager, action: "view_employee", target: employee.email, detail: "Opened the individual record, including the hepatitis B election if one is on file" });
   const progress = await progressFor(employee.id);
   const hep = await hepBFor(employee.id);
   const records = await externalRecords(employee.id);
@@ -62,6 +65,9 @@ export default async function EmployeePage({ params }: { params: Promise<{ id: s
           </tbody>
         </table>
       </div>
+      <section className="card">
+        <InviteCode staffId={employee.id} initialCode={invite?.code ?? ""} redeemed={invite?.redeemed ?? false} />
+      </section>
       <section className="confidential card">
         <h2>Confidential medical record</h2>
         <p>Hepatitis B vaccine election. Kept out of the general compliance CSV. Shown only on this individual record.</p>
