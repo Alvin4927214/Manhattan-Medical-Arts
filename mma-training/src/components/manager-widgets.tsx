@@ -132,7 +132,7 @@ export function AddPerson() {
           {ROLES.map((role) => <option key={role.id} value={role.id}>{role.label}</option>)}
         </select>
       </label>
-      {invite ? <p className="callout">Invite code for this employee: <strong>{invite}</strong>. Copy it now and give it only to them. You can also open their record later to view or reissue it.</p> : null}
+      {invite ? <p className="callout">Invite code for this employee: <strong>{invite}</strong>. Copy it now and give it only to them. It is not shown again. Reissue a new code from their record if they need another one.</p> : null}
       {error ? <p className="error">{error}</p> : null}
       <button className="btn" type="submit" disabled={pending}>{pending ? "Saving…" : "Add person"}</button>
     </form>
@@ -177,7 +177,7 @@ export function CsvImport() {
       {message ? <p>{message}</p> : null}
       {issued.length > 0 ? (
         <div className="callout">
-          <p>Give each new person only their own invite code. These codes are also on each employee record until they redeem them.</p>
+          <p>Copy these codes now. Each code is shown once and is not stored in a way that can be displayed again.</p>
           <ul>
             {issued.map((person) => <li key={person.email}>{person.fullName} ({person.email}): <strong>{person.inviteCode}</strong></li>)}
           </ul>
@@ -291,20 +291,20 @@ export function ExternalEditor({
   );
 }
 
-export function InviteCode({ initialCode, redeemed, staffId }: { initialCode: string; redeemed: boolean; staffId: string }) {
+export function InviteCode({ outstanding, redeemed, staffId }: { outstanding: boolean; redeemed: boolean; staffId: string }) {
   const router = useRouter();
-  const [code, setCode] = useState(initialCode);
-  const [used, setUsed] = useState(redeemed);
+  const [code, setCode] = useState("");
+  const [used, setUsed] = useState(redeemed && !outstanding);
   const [error, setError] = useState("");
-  const [pending, setPending] = useState(false);
+  const [busy, setBusy] = useState(false);
 
   async function reissue() {
     if (!window.confirm("Reissue this invite? Their current passphrase will stop working until they redeem the new code.")) return;
-    setPending(true);
+    setBusy(true);
     setError("");
     const response = await fetch(`/api/manager/staff/${staffId}/invite`, { method: "POST" });
     const data = (await response.json().catch(() => ({}))) as { error?: string; inviteCode?: string };
-    setPending(false);
+    setBusy(false);
     if (!response.ok || !data.inviteCode) {
       setError(data.error ?? "Could not reissue the invite.");
       return;
@@ -317,14 +317,14 @@ export function InviteCode({ initialCode, redeemed, staffId }: { initialCode: st
   return (
     <div className="stack">
       <h2>Invite code</h2>
-      {used ? <p>This employee has redeemed an invite and set a personal passphrase.</p> : <p>Give this code only to this employee. They redeem it once and choose their own passphrase.</p>}
-      {code && !used ? (
+      {code ? <p>Copy this code now. It is not shown again.</p> : used ? <p>This employee has redeemed an invite and set a personal passphrase.</p> : outstanding ? <p>An invite is outstanding. Reissue it to copy a new code. The previous code cannot be displayed again.</p> : <p>No invite has been issued yet.</p>}
+      {code ? (
         <label>
           Invite code
           <input readOnly value={code} onFocus={(event) => event.currentTarget.select()} />
         </label>
       ) : null}
-      <button className="btn-line" type="button" onClick={reissue} disabled={pending}>{pending ? "Reissuing…" : used ? "Reissue invite code" : "Reissue invite code"}</button>
+      <button className="btn-line" type="button" onClick={reissue} disabled={busy}>{busy ? "Reissuing…" : "Reissue invite code"}</button>
       {error ? <p className="error">{error}</p> : null}
     </div>
   );

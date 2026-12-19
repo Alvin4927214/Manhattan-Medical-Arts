@@ -101,7 +101,15 @@ const sign = await api("/api/session", {
   jar,
   body: { firstName: "Alvin", lastName: "Singh", email: "alvin@mmedicalarts.com", office: "manhattan", role: "admin", inviteCode: alvinStaff.payload.inviteCode, passphrase: "alvin-pass-phrase" },
 });
-assert(sign.status === 200, `redeem ${sign.status} ${JSON.stringify(sign.payload)}`);
+assert(sign.status === 200 && sign.payload.office === "manhattan" && sign.payload.role === "admin", `redeem ${sign.status} ${JSON.stringify(sign.payload)}`);
+const kept = await api("/api/session", {
+  method: "POST",
+  jar,
+  body: { firstName: "Alvin", lastName: "Singh", email: "alvin@mmedicalarts.com", office: "forest_hills", role: "billing", passphrase: "alvin-pass-phrase" },
+});
+assert(kept.status === 200 && kept.payload.office === "manhattan" && kept.payload.role === "admin", "sign-in changed office or role");
+const peek = await api(`/api/manager/staff/${alvinStaff.payload.id}/invite`, { jar });
+assert(peek.status === 200 && !JSON.stringify(peek.payload).includes(alvinStaff.payload.inviteCode), "a later invite lookup returned the code");
 const reuse = await api("/api/session", {
   method: "POST",
   jar: thief,

@@ -34,6 +34,8 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
   const staff = await getStaff(id);
   if (!staff || staff.stage !== access.ctx.stage) return jsonError("Employee not found.", 404);
   const invite = await staffInvite(staff.id);
-  await writeAudit({ stage: access.ctx.stage, manager, action: "view_invite", target: staff.email });
-  return Response.json({ inviteCode: invite?.code ?? "", redeemed: invite?.redeemed ?? false }, { headers: { "cache-control": "private, no-store" } });
+  return Response.json(
+    { pending: invite?.pending ?? false, redeemed: invite?.redeemed ?? false },
+    { headers: { "cache-control": "private, no-store" } },
+  );
 }

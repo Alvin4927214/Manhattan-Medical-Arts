@@ -1,5 +1,4 @@
 import { NextResponse } from "next/server";
-import { isOfficeId, isRoleId } from "@/content/practice";
 import { isSecure, jsonError, rateLimit, readJson } from "@/server/http";
 import { legalName, normalizeEmail, normalizeName } from "@/server/repo";
 import { openWrite } from "@/server/access";
@@ -28,8 +27,6 @@ export async function POST(request: Request) {
     firstName?: unknown;
     lastName?: unknown;
     email?: unknown;
-    office?: unknown;
-    role?: unknown;
     passphrase?: unknown;
     inviteCode?: unknown;
   };
@@ -37,20 +34,14 @@ export async function POST(request: Request) {
   const lastName = typeof data.lastName === "string" ? normalizeName(data.lastName) : "";
   if (!legalName(firstName, lastName)) return jsonError("Enter both a first name and a last name.", 400);
   const email = typeof data.email === "string" ? normalizeEmail(data.email) : "";
-  const office = typeof data.office === "string" ? data.office : "";
-  const role = typeof data.role === "string" ? data.role : "";
   const passphrase = typeof data.passphrase === "string" ? data.passphrase : "";
   const inviteCode = typeof data.inviteCode === "string" ? data.inviteCode : "";
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 160) return jsonError("Enter a work email.", 400);
-  if (!isOfficeId(office)) return jsonError("Choose Manhattan or Forest Hills.", 400);
-  if (!isRoleId(role)) return jsonError("Choose your role.", 400);
   const claimed = await redeemOrResume({
     stage: access.ctx.stage,
     firstName,
     lastName,
     email,
-    office,
-    role,
     passphrase,
     inviteCode,
   });

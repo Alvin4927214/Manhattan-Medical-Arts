@@ -66,7 +66,7 @@ export default async function EmployeePage({ params }: { params: Promise<{ id: s
         </table>
       </div>
       <section className="card">
-        <InviteCode staffId={employee.id} initialCode={invite?.code ?? ""} redeemed={invite?.redeemed ?? false} />
+        <InviteCode staffId={employee.id} outstanding={invite?.pending ?? false} redeemed={invite?.redeemed ?? false} />
       </section>
       <section className="confidential card">
         <h2>Confidential medical record</h2>

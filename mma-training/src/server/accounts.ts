@@ -1,7 +1,7 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { sql } from "@/lib/db";
-import { hashPassphrase, newInviteCode, verifyPassphrase } from "@/server/passphrase";
+import { hashPassphrase, inviteMatches, newInviteCode, packInvite, verifyPassphrase } from "@/server/passphrase";
 import { codeMatches, managerSetupSecret } from "@/server/manager-auth";
 import { getStaff, getStaffByEmail, legalName, normalizeEmail, normalizeName, type Staff } from "@/server/repo";
 import type { OfficeId, RoleId } from "@/content/practice";
@@ -140,8 +140,6 @@ export async function redeemOrResume(input: {
   firstName: string;
   lastName: string;
   email: string;
-  office: OfficeId;
-  role: RoleId;
   passphrase: string;
   inviteCode: string;
 }): Promise<{ ok: true; staff: Staff } | { ok: false; error: string }> {
@@ -153,40 +151,37 @@ export async function redeemOrResume(input: {
   }
   const existing = await getStaffByEmail(input.stage, email);
   if (!existing || existing.stage !== input.stage) {
-    return { ok: false, error: "That work email is not on the roster. Ask a manager for an invite code." };
+    return { ok: false, error: "Those sign-in details were not accepted." };
   }
   const rows = await sql<{ invite_code: string; passphrase_hash: string; passphrase_salt: string }>(
     "select invite_code, passphrase_hash, passphrase_salt from staff where id = $1",
     [existing.id],
   );
   const row = rows[0];
-  if (!row) return { ok: false, error: "That work email is not on the roster. Ask a manager for an invite code." };
-  const invite = input.inviteCode.trim().toUpperCase();
-  const storedInvite = row.invite_code.trim().toUpperCase();
+  if (!row) return { ok: false, error: "Those sign-in details were not accepted." };
+  if (normalizeName(existing.fullName).toLowerCase() !== fullName.toLowerCase()) {
+    return { ok: false, error: "Those sign-in details were not accepted." };
+  }
   if (row.passphrase_hash) {
     if (!verifyPassphrase(input.passphrase, row.passphrase_hash, row.passphrase_salt)) {
-      return { ok: false, error: "That personal passphrase does not match this work email." };
+      return { ok: false, error: "Those sign-in details were not accepted." };
     }
-  } else if (!storedInvite || !invite || !codeMatches(invite, storedInvite)) {
-    return { ok: false, error: "Enter the invite code your manager gave you for this work email." };
+    const staff = await getStaff(existing.id);
+    if (!staff) return { ok: false, error: "Those sign-in details were not accepted." };
+    return { ok: true, staff };
   }
-  const next = row.passphrase_hash ? null : hashPassphrase(input.passphrase);
-  if (next) {
-    await sql(
-      `update staff set full_name = $1, first_name = $2, last_name = $3, office = $4, role = $5,
-         passphrase_hash = $6, passphrase_salt = $7, passphrase_version = passphrase_version + 1,
-         invite_code = '', updated_at = now()
-       where id = $8`,
-      [fullName, normalizeName(input.firstName), normalizeName(input.lastName), input.office, input.role, next.hash, next.salt, existing.id],
-    );
-  } else {
-    await sql(
-      `update staff set full_name = $1, first_name = $2, last_name = $3, office = $4, role = $5, updated_at = now() where id = $6`,
-      [fullName, normalizeName(input.firstName), normalizeName(input.lastName), input.office, input.role, existing.id],
-    );
+  if (!row.invite_code || !inviteMatches(input.inviteCode, row.invite_code)) {
+    return { ok: false, error: "Those sign-in details were not accepted." };
   }
+  const next = hashPassphrase(input.passphrase);
+  await sql(
+    `update staff set passphrase_hash = $1, passphrase_salt = $2, passphrase_version = passphrase_version + 1,
+       invite_code = '', updated_at = now()
+     where id = $3`,
+    [next.hash, next.salt, existing.id],
+  );
   const staff = await getStaff(existing.id);
-  if (!staff) return { ok: false, error: "Could not open your profile." };
+  if (!staff) return { ok: false, error: "Those sign-in details were not accepted." };
   return { ok: true, staff };
 }
 
@@ -207,30 +202,25 @@ export async function provisionStaff(input: {
       `update staff set full_name = $1, first_name = $2, last_name = $3, office = $4, role = $5, updated_at = now() where id = $6`,
       [fullName, normalizeName(input.firstName), normalizeName(input.lastName), input.office, input.role, existing.id],
     );
-    const invite = await sql<{ invite_code: string; passphrase_hash: string }>(
-      "select invite_code, passphrase_hash from staff where id = $1",
-      [existing.id],
-    );
-    const code = invite[0]?.passphrase_hash ? null : invite[0]?.invite_code || null;
-    return { id: existing.id, created: false, inviteCode: code, email, fullName };
+    return { id: existing.id, created: false, inviteCode: null, email, fullName };
   }
   const inviteCode = newInviteCode();
   const id = randomUUID();
   await sql(
     `insert into staff (id, stage, full_name, first_name, last_name, email, office, role, viewer_sub, passphrase_hash, passphrase_salt, passphrase_version, invite_code)
      values ($1, $2, $3, $4, $5, $6, $7, $8, '', '', '', 0, $9)`,
-    [id, input.stage, fullName, normalizeName(input.firstName), normalizeName(input.lastName), email, input.office, input.role, inviteCode],
+    [id, input.stage, fullName, normalizeName(input.firstName), normalizeName(input.lastName), email, input.office, input.role, packInvite(inviteCode)],
   );
   return { id, created: true, inviteCode, email, fullName };
 }
 
-export async function staffInvite(staffId: string): Promise<{ code: string; redeemed: boolean } | null> {
+export async function staffInvite(staffId: string): Promise<{ pending: boolean; redeemed: boolean } | null> {
   const rows = await sql<{ invite_code: string; passphrase_hash: string }>(
     "select invite_code, passphrase_hash from staff where id = $1",
     [staffId],
   );
   if (!rows[0]) return null;
-  return { code: rows[0].invite_code, redeemed: rows[0].passphrase_hash !== "" };
+  return { pending: rows[0].invite_code !== "", redeemed: rows[0].passphrase_hash !== "" };
 }
 
 export async function reissueInvite(staffId: string): Promise<string | null> {
@@ -240,7 +230,7 @@ export async function reissueInvite(staffId: string): Promise<string | null> {
   await sql(
     `update staff set invite_code = $1, passphrase_hash = '', passphrase_salt = '', passphrase_version = passphrase_version + 1, updated_at = now()
      where id = $2`,
-    [inviteCode, staffId],
+    [packInvite(inviteCode), staffId],
   );
   return inviteCode;
 }

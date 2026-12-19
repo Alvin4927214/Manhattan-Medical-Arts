@@ -1,7 +1,7 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { sql, type Sql } from "@/lib/db";
-import { newInviteCode } from "@/server/passphrase";
+import { newInviteCode, packInvite } from "@/server/passphrase";
 import { EXTERNAL_REQS, MODULES, moduleRequirement, requiredModuleIds } from "@/content/catalog";
 import { isOfficeId, isRoleId, officeLabel, roleLabel, type OfficeId, type RoleId } from "@/content/practice";
 
@@ -590,7 +590,7 @@ export async function importCsv(stage: string, text: string): Promise<{ created:
       await sql(
         `insert into staff (id, stage, full_name, first_name, last_name, email, office, role, viewer_sub, passphrase_hash, passphrase_salt, passphrase_version, invite_code)
          values ($1, $2, $3, $4, $5, $6, $7, $8, '', '', '', 0, $9)`,
-        [randomUUID(), stage, legalName(firstName, lastName), firstName, lastName, email, office, role, inviteCode],
+        [randomUUID(), stage, legalName(firstName, lastName), firstName, lastName, email, office, role, packInvite(inviteCode)],
       );
       issued.push({ email, fullName: legalName(firstName, lastName) ?? "", inviteCode });
       created += 1;

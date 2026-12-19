@@ -26,8 +26,8 @@ if (await page.getByText("Sexual Harassment Prevention").count()) problems.push(
 await page.getByLabel("First name").fill("Alvin");
 await page.getByLabel("Last name").fill("Singh");
 await page.getByLabel("Work email").fill("alvin.browser@mmedicalarts.com");
-await page.locator('select[name="office"]').selectOption("forest_hills");
-await page.locator('select[name="role"]').selectOption("ma");
+if (await page.locator('select[name="office"]').count()) problems.push("staff sign-in still asks for office");
+if (await page.locator('select[name="role"]').count()) problems.push("staff sign-in still asks for role");
 await page.getByLabel("Personal passphrase").fill("not-on-the-roster");
 await page.getByRole("button", { name: "Start training" }).click();
 await page.getByText("Those sign-in details were not accepted.").waitFor();

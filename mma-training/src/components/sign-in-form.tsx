@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { PRACTICE, ROLES } from "@/content/practice";
 
 export function SignInForm({
   initial,
@@ -27,8 +26,6 @@ export function SignInForm({
         firstName: form.get("firstName"),
         lastName: form.get("lastName"),
         email: form.get("email"),
-        office: form.get("office"),
-        role: form.get("role"),
         passphrase: form.get("passphrase"),
         inviteCode: form.get("inviteCode"),
       }),
@@ -58,15 +55,6 @@ export function SignInForm({
         <input name="email" type="email" autoComplete="email" required maxLength={160} defaultValue={initial?.email} />
       </label>
       <label>
-        Office
-        <select name="office" required defaultValue={initial?.office ?? ""}>
-          <option value="" disabled>Choose an office</option>
-          {PRACTICE.offices.map((office) => (
-            <option key={office.id} value={office.id}>{office.label}</option>
-          ))}
-        </select>
-      </label>
-      <label>
         Invite code
         <input name="inviteCode" autoComplete="off" defaultValue={inviteCode} placeholder="First visit only" />
       </label>
@@ -74,16 +62,7 @@ export function SignInForm({
         Personal passphrase
         <input name="passphrase" type="password" autoComplete="new-password" required minLength={8} />
       </label>
-      <p className="fine">The first time, enter the invite code from your manager and choose a passphrase. After that, the same passphrase opens only your record.</p>
-      <label>
-        Role
-        <select name="role" required defaultValue={initial?.role ?? ""}>
-          <option value="" disabled>Choose a role</option>
-          {ROLES.map((role) => (
-            <option key={role.id} value={role.id}>{role.label}</option>
-          ))}
-        </select>
-      </label>
+      <p className="fine">The first time, enter the invite code from your manager and choose a passphrase. Office and role stay as your manager set them. After that, the same passphrase opens only your record.</p>
       {error ? <p className="error">{error}</p> : null}
       <button className="btn" type="submit" disabled={pending}>{pending ? "Saving…" : initial ? "Save and continue" : "Start training"}</button>
     </form>
