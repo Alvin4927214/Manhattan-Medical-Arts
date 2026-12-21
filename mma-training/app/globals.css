@@ -196,7 +196,7 @@ tr:hover .name-col { background: #fffaf3; }
 }
 .question legend {
   display: block;
-  float: left;
+  float: none;
   width: 100%;
   margin: 0 0 8px;
   padding: 0;
@@ -206,7 +206,7 @@ tr:hover .name-col { background: #fffaf3; }
 .choice { display: flex; gap: 10px; align-items: flex-start; color: var(--ink); margin-top: 10px; }
 .question .choice:first-of-type { margin-top: 0; }
 .choice input { width: auto; min-height: 0; margin-top: 4px; }
-.scale { display: grid; gap: 8px; }
+.scale { display: grid; gap: 8px; clear: both; width: 100%; }
 .hep { border: 1px solid var(--copper); background: #fff8f3; border-radius: 16px; padding: 14px; }
 .confidential { border: 2px solid var(--copper); background: #fff6ee; }
 

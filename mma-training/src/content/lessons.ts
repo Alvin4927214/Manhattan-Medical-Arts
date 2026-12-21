@@ -179,7 +179,7 @@ export const LESSONS: Record<number, Block[]> = {
     { t: "h", text: "Our offices" },
     { t: "ul", items: [
       "Manhattan: 492 6th Ave, New York, NY 10011. Assembly point: corner of 6th Avenue and 12th Street. AED, emergency kit, oxygen, and naloxone: in the front, above the water fountain opposite Room 1.",
-      "Forest Hills: 112-14 Austin St, Forest Hills, NY 11375. Confirm the assembly point, extinguishers, AED, and naloxone location with Alvin Singh during your walk-through.",
+      "Forest Hills: 72-14 Austin St, Forest Hills, NY 11375. Confirm the assembly point, extinguishers, AED, and naloxone location with Alvin Singh during your walk-through.",
       "Shelter: Manhattan exam rooms lock. Use the nearest exam room away from the entrance. Forest Hills: ask the Practice Manager.",
       "To report an emergency, call 911, then notify Alvin Singh.",
     ]},
