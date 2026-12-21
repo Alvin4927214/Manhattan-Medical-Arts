@@ -69,12 +69,7 @@ export async function certificatePdf(input: {
   page.drawText(input.signedAtEt, { x: 48, y, size: 11, font: regular, color: muted });
   y -= 36;
 
-  const notes = [
-    "This certificate records completion of Manhattan Medical Arts in-house staff training. It is not a professional license, a registration, or a certificate issued by the New York State Education Department, the New York State Department of Health, or another approved external provider.",
-  ];
-  if (input.moduleId === 1) {
-    notes.push("Module 1 is the practice’s interactive annual sexual-harassment training record. It does not replace a complaint filed with the Division of Human Rights, the EEOC, or the NYC Commission on Human Rights.");
-  }
+  const notes: string[] = [];
   if (input.moduleId === 3) {
     notes.push("This record does not by itself satisfy OSHA 29 CFR 1910.1030(g)(2)(vii)(N). A live question-and-answer session with a knowledgeable trainer (Dr. Syra Hanif, MD, or another qualified trainer) is still required. Any hepatitis B vaccine election is kept in the confidential medical record and is not printed on this certificate.");
   }
@@ -84,9 +79,6 @@ export async function certificatePdf(input: {
   if (input.moduleId === 9) {
     notes.push("National medical-assistant certification does not expand the tasks an unlicensed person may perform in New York.");
   }
-  notes.push(`${PRACTICE.managerTitle}: ${PRACTICE.manager}. Questions: ${PRACTICE.email}.`);
-  notes.push(`Manhattan: ${PRACTICE.offices[0].address}. Forest Hills: ${PRACTICE.offices[1].address}.`);
-  notes.push("Reference training materials, December 2026. This certificate is not legal advice.");
 
   for (const note of notes) {
     const lines = wrap(note, (line) => regular.widthOfTextAtSize(line, 9), 516);

@@ -48,10 +48,8 @@ export default async function CertificatePage({ params }: { params: Promise<{ id
         <p>Best score {progress.attestedScore.toFixed(1)}% · Passing threshold 80%</p>
         <p>Electronically signed by {progress.signedName}</p>
         <p>{progress.signedAtEt}</p>
-        <p className="fine">This is an in-house Manhattan Medical Arts training record. It is not a license or a certificate from NYSED, the New York State Department of Health, or another external provider.</p>
         {moduleId === 3 ? <p className="fine">A live OSHA question-and-answer session with a qualified trainer is still required. The hepatitis B election is not printed here.</p> : null}
         {moduleId === 8 ? <p className="fine">This module does not satisfy NYSED-approved infection control coursework under Public Health Law §239 and Education Law §6505-b.</p> : null}
-        <p className="fine">{PRACTICE.managerTitle}: {PRACTICE.manager}</p>
       </article>
     </Shell>
   );
