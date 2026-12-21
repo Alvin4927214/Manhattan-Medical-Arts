@@ -11,7 +11,7 @@ export const PRACTICE = {
   trainer: "Dr. Syra Hanif, MD",
   offices: [
     { id: "manhattan", label: "Manhattan", address: "492 6th Ave, New York, NY 10011" },
-    { id: "forest_hills", label: "Forest Hills", address: "112-14 Austin St, Forest Hills, NY 11375" },
+    { id: "forest_hills", label: "Forest Hills", address: "72-14 Austin St, Forest Hills, NY 11375" },
   ],
 } as const;
 
